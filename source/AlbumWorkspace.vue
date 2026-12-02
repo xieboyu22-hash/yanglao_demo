@@ -7,7 +7,7 @@
 
     <!-- ==================== Tab1 照片管理 ==================== -->
     <PageCard v-if="tab==='photos'" scroll-mode="inner" :body-padding="false">
-      <el-form label-width="80px"><el-row :gutter="24"><el-col :xs="24" :sm="12" :lg="8"><el-form-item label="上传时间"><el-date-picker v-model="range" type="daterange" start-placeholder="开始日期" end-placeholder="结束日期" value-format="YYYY-MM-DD"/></el-form-item></el-col><el-col :xs="24" :sm="12" :lg="8"><el-form-item label="归属状态"><el-select v-model="status" placeholder="请选择归属状态"><el-option label="全部" value="all"/><el-option label="待分拣" value="pending"/><el-option label="已分拣" value="confirmed"/></el-select></el-form-item></el-col><el-col :xs="24" :sm="12" :lg="8"><el-form-item label="类型"><el-select v-model="mediaType" placeholder="请选择类型"><el-option label="全部" value="all"/><el-option label="照片" value="photo"/><el-option label="视频" value="video"/></el-select></el-form-item></el-col><el-col v-if="photoKinds.includes('activity')" :xs="24" :sm="24" :lg="24"><el-form-item label="来源活动"><el-select v-model="activityFilter" placeholder="请选择来源活动" clearable filterable><el-option v-for="a in activeActivities" :key="a.id" :value="a.id" :label="a.name"/></el-select></el-form-item></el-col><el-col :xs="24" :sm="24" :lg="12"><el-form-item label="来源"><el-checkbox-group v-model="photoKinds" class="kind-checkboxes"><el-checkbox value="care">照护工单</el-checkbox><el-checkbox value="activity">活动工单</el-checkbox><el-checkbox value="upload">自主上传</el-checkbox></el-checkbox-group></el-form-item></el-col></el-row></el-form>
+      <el-form label-width="80px"><el-row :gutter="24"><el-col :xs="24" :sm="12" :lg="8"><el-form-item label="上传时间"><el-date-picker v-model="range" type="daterange" start-placeholder="开始日期" end-placeholder="结束日期" value-format="YYYY-MM-DD"/></el-form-item></el-col><el-col :xs="24" :sm="12" :lg="8"><el-form-item label="归属状态"><el-select v-model="status" placeholder="请选择归属状态"><el-option label="全部" value="all"/><el-option label="待分拣" value="pending"/><el-option label="已分拣" value="confirmed"/></el-select></el-form-item></el-col><el-col :xs="24" :sm="12" :lg="8"><el-form-item label="类型"><el-select v-model="mediaType" placeholder="请选择类型"><el-option label="全部" value="all"/><el-option label="照片" value="photo"/><el-option label="视频" value="video"/></el-select></el-form-item></el-col><el-col :xs="24" :sm="24" :lg="12"><el-form-item label="来源"><div class="kind-cards"><button class="kind-card" :class="{ on: photoKinds.includes('care') }" @click="toggleKind('care')">照护工单</button><button class="kind-card" :class="{ on: photoKinds.includes('activity') }" @click="toggleKind('activity')">活动工单</button><button class="kind-card" :class="{ on: photoKinds.includes('upload') }" @click="toggleKind('upload')">自主上传</button></div></el-form-item></el-col><el-col v-if="photoKinds.includes('activity')" :xs="24" :sm="24" :lg="12"><el-form-item label="来源活动"><el-checkbox-group v-model="activityKinds" class="kind-checkboxes activity-checks"><el-checkbox v-for="a in activeActivities" :key="a.id" :value="a.id">{{ a.name }}</el-checkbox></el-checkbox-group></el-form-item></el-col></el-row></el-form>
       <div class="toolbar"><div><strong>全部照片（{{ filtered.length }}）</strong><span class="muted"> 活动照片自动汇集，无需重复同步</span></div><div><el-button @click="legacy">旧版原型参考</el-button><el-button @click="runAI" :disabled="!unconfirmed.length">AI自动分拣</el-button><el-button type="primary" :disabled="!pageSuggestions.length" @click="confirmPage">确认本页识别结果（{{ pageSuggestions.length }}）</el-button><el-button @click="openUpload">上传照片/视频</el-button></div></div>
       <div class="summary">浏览照片，仅更正错误归属；AI建议需确认后才能供长者相册选用。未识别照片保留在照片库。</div>
       <div v-if="selection.length" class="batch"><span>已选 {{ selection.length }} 张</span><el-button @click="openAssociation(selection)">批量关联长者</el-button><el-button @click="deleteSelected">批量删除</el-button><el-button link @click="selection=[]">取消选择</el-button></div>
@@ -146,18 +146,21 @@ const currentRole=inject<Ref<string>>('currentRole',ref('social_worker'))
 const canManage=computed(()=>currentRole.value==='social_worker')
 /** 支持 ?tab=photos|elders 直达指定标签（原型演示用，非法值回退默认 Tab） */
 function readTabQuery(key:string,allowed:string[],fallback:string){const v=new URLSearchParams(window.location.search).get(key)||'';return allowed.includes(v)?v:fallback}
-const route=useRoute(),router=useRouter(),tab=ref(readTabQuery('tab',['photos','elders'],'photos')),activityFilter=ref(''),range=ref<string[]>([]),status=ref('all'),mediaType=ref('all'),photoKinds=ref<string[]>([]),page=ref(1),size=ref(20),selection=ref<string[]>([])
+const route=useRoute(),router=useRouter(),tab=ref(readTabQuery('tab',['photos','elders'],'photos')),activityKinds=ref<string[]>([]),range=ref<string[]>([]),status=ref('all'),mediaType=ref('all'),photoKinds=ref<string[]>([]),page=ref(1),size=ref(20),selection=ref<string[]>([])
+/** 兼容旧引用（上传默认来源 / 旧版跳转）：取第一个勾选的活动 */
+const activityFilter=computed(()=>activityKinds.value[0]||'')
+function toggleKind(kind:string){const s=new Set(photoKinds.value);s.has(kind)?s.delete(kind):s.add(kind);photoKinds.value=[...s];if(kind==='activity'&&!s.has('activity'))activityKinds.value=[]}
 const navTabs=[{name:'photos',label:'照片管理'},{name:'elders',label:'长者相册'}]
-watch(()=>route.query.activity,v=>{const id=typeof v==='string'?v:'';activityFilter.value=id;if(id&&!photoKinds.value.includes('activity'))photoKinds.value=[...photoKinds.value,'activity'];if(id)tab.value='photos'},{immediate:true})
+watch(()=>route.query.activity,v=>{const id=typeof v==='string'?v:'';if(id){activityKinds.value=[id];if(!photoKinds.value.includes('activity'))photoKinds.value=[...photoKinds.value,'activity'];tab.value='photos'}},{immediate:true})
 const activeActivities=computed(()=>activities.value.filter(a=>!a.deleted))
 const allPhotos=computed(()=>[...activeActivities.value.flatMap(a=>a.photos.map(p=>({...p,key:a.id+':'+p.id,activityId:a.id,activityName:a.name}))),...libraryPhotos.value.map(p=>({...p,key:'library:'+p.id,activityId:'library',activityName:p.sourceName}))])
 /** 视频判定：真实数据看文件扩展名/名称；演示数据按 id 规则标出一部分视频，便于查看效果 */
 function isVideo(p:{id:number;label?:string}){const name=String(p.label||'');return /\.(mp4|mov|avi|webm)$/i.test(name)||/视频/.test(name)||Math.abs(Number(p.id))%5===0}
 /** 照片类型：直接上传归自主上传；名称含照护/护理/工单归照护工单；其余活动照片归活动工单 */
 function photoKind(p:{activityId:string;activityName?:string;sourceName?:string}):'care'|'activity'|'upload'{if(p.activityId==='library'||/手动上传|自主上传/.test(String(p.sourceName||'')))return 'upload';return /照护|护理|工单/.test(String(p.activityName||''))?'care':'activity'}
-const filtered=computed(()=>allPhotos.value.filter(p=>(!activityFilter.value||p.activityId===activityFilter.value)&&(!range.value?.length||p.time.slice(0,10)>=range.value[0]!&&p.time.slice(0,10)<=range.value[1]!)&&(status.value==='all'||(status.value==='confirmed'?p.elders.length>0:!p.elders.length))&&(mediaType.value==='all'||(mediaType.value==='video')===isVideo(p))&&(!photoKinds.value.length||photoKinds.value.includes(photoKind(p)))).sort((a,b)=>b.time.localeCompare(a.time)))
-watch([activityFilter,range,status,mediaType,photoKinds,size],()=>{page.value=1;selection.value=[]})
-watch(()=>photoKinds.value.includes('activity'),on=>{if(!on)activityFilter.value=''})
+const filtered=computed(()=>allPhotos.value.filter(p=>(!activityKinds.value.length||activityKinds.value.includes(p.activityId))&&(!range.value?.length||p.time.slice(0,10)>=range.value[0]!&&p.time.slice(0,10)<=range.value[1]!)&&(status.value==='all'||(status.value==='confirmed'?p.elders.length>0:!p.elders.length))&&(mediaType.value==='all'||(mediaType.value==='video')===isVideo(p))&&(!photoKinds.value.length||photoKinds.value.includes(photoKind(p)))).sort((a,b)=>b.time.localeCompare(a.time)))
+watch([activityKinds,range,status,mediaType,photoKinds,size],()=>{page.value=1;selection.value=[]})
+watch(()=>photoKinds.value.includes('activity'),on=>{if(!on)activityKinds.value=[]})
 const currentPage=computed(()=>filtered.value.slice((page.value-1)*size.value,page.value*size.value))
 const unconfirmed=computed(()=>filtered.value.filter(p=>!p.elders.length))
 const pageSuggestions=computed(()=>currentPage.value.filter(p=>!p.elders.length&&p.suggestions?.length))
@@ -550,4 +553,27 @@ function exportHistory(name:string){
 .el-select, .el-date-editor { width: 100%; }
 .kind-checkboxes { display: flex; align-items: center; gap: 16px; min-height: 32px; flex-wrap: wrap; }
 .kind-checkboxes .el-checkbox { margin-right: 0; }
+.activity-checks { max-height: 88px; overflow-y: auto; align-items: flex-start; padding-right: $maia-gap-sm; }
+/* 来源卡片式选择（参考健康管理工作台卡片页签） */
+.kind-cards { display: flex; align-items: center; gap: $maia-gap-sm; flex-wrap: wrap; min-height: 32px; }
+.kind-card {
+  padding: 8px $maia-gap-lg;
+  border: 1px solid transparent;
+  border-radius: $maia-radius-base;
+  background: $maia-color-bg-table-header;
+  font-size: $maia-font-size-base;
+  color: $maia-color-text-dark;
+  cursor: pointer;
+  transition: all 0.15s;
+
+  &:hover { color: $maia-color-brand; }
+
+  &.on {
+    background: $maia-color-bg-card;
+    color: $maia-color-brand;
+    font-weight: $maia-font-weight-medium;
+    border-color: $maia-color-border;
+    box-shadow: $maia-shadow-sm;
+  }
+}
 </style>
