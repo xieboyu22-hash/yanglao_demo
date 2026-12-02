@@ -12,7 +12,7 @@
       <div class="summary">浏览照片，仅更正错误归属；AI建议需确认后才能供长者相册选用。未识别照片保留在照片库。</div>
       <div v-if="selection.length" class="batch"><span>已选 {{ selection.length }} 张</span><el-button @click="openAssociation(selection)">批量关联长者</el-button><el-button @click="deleteSelected">批量删除</el-button><el-button link @click="selection=[]">取消选择</el-button></div>
       <el-empty v-if="!filtered.length" description="暂无照片"/>
-      <div class="photo-grid"><article v-for="p in currentPage" :key="p.key"><div class="image"><el-image :src="p.src" :preview-src-list="currentPage.map(x=>x.src)" :initial-index="currentPage.indexOf(p)" fit="cover"/><el-tag class="status" :type="p.elders.length?'success':'warning'">{{ p.elders.length?'已分拣':'待分拣' }}</el-tag><span v-if="isVideo(p)" class="video-corner" title="视频"><i class="play-triangle"/></span><el-checkbox class="selection" v-model="selection" :value="p.key" :aria-label="'选择照片 '+p.label"/></div><div class="body"><span class="source">{{ p.activityName }}</span><span class="muted">{{ p.uploader }} · {{ p.time }}</span><div class="elder-line"><span>长者：</span><el-button link type="primary" @click="openAssociation([p.key])">{{ (p.elders.length?p.elders:p.suggestions||[]).join('、')||'选择长者' }}</el-button><el-tag v-if="!p.elders.length&&p.suggestions?.length" size="small">AI识别</el-tag></div><el-dropdown trigger="click" @command="deletePhotos([p.key])"><el-button link>更多</el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="delete">删除照片</el-dropdown-item></el-dropdown-menu></template></el-dropdown></div></article></div>
+      <div class="photo-grid"><article v-for="p in currentPage" :key="p.key"><div class="image"><el-image :src="p.src" :preview-src-list="currentPage.map(x=>x.src)" :initial-index="currentPage.indexOf(p)" fit="cover"/><el-tag class="status" :type="p.elders.length?'success':'warning'">{{ p.elders.length?'已分拣':'待分拣' }}</el-tag><span v-if="isVideo(p)" class="video-corner" title="视频"><i class="play-triangle"/></span><el-checkbox class="selection" v-model="selection" :value="p.key" :aria-label="'选择照片 '+p.label"/></div><div class="body"><span class="source">{{ p.activityName }}</span><span class="muted">{{ p.uploader }} · {{ p.time }}</span><div class="elder-line"><span class="elder-label">长者：</span><el-button link type="primary" @click="openAssociation([p.key])">{{ (p.elders.length?p.elders:p.suggestions||[]).join('、')||'选择长者' }}</el-button><el-tag v-if="!p.elders.length&&p.suggestions?.length" size="small">AI识别</el-tag></div><el-button class="delete-link" link type="danger" @click="deletePhotos([p.key])">删除照片</el-button></div></article></div>
       <el-pagination v-model:current-page="page" v-model:page-size="size" :total="filtered.length" :page-sizes="[10,20,50,100]" layout="total, sizes, prev, pager, next, jumper"/>
     </PageCard>
 
@@ -125,7 +125,25 @@
     </PageCard>
 
     <!-- ==================== 弹窗 ==================== -->
-    <el-dialog v-model="associationDialog" :title="associationKeys.length>1?'批量关联长者':'关联长者'" width="560px"><p>保存后即确认归属。{{ associationKeys.length>1?'所选长者追加到每张照片，保留已有关联。':'' }}</p><el-select v-model="associationNames" placeholder="请选择长者" multiple filterable style="width:100%"><el-option v-for="e in elders" :key="e.bedNo" :value="e.name" :label="e.name+'（'+e.bedNo+'）'"/></el-select><template #footer><el-button @click="associationDialog=false">取消</el-button><el-button type="primary" @click="saveAssociation">保存</el-button></template></el-dialog>
+    <el-dialog v-model="associationDialog" :title="associationKeys.length>1?'批量关联长者':'关联长者'" width="640px">
+    <div v-if="associationKeys.length===1&&associationPhoto" class="assoc-photo">
+      <el-image :src="associationPhoto.src" fit="contain" :preview-src-list="[associationPhoto.src]" class="assoc-photo__img"/>
+      <div class="assoc-photo__meta muted">{{ associationPhoto.activityName }} · {{ associationPhoto.uploader }} · {{ associationPhoto.time }}</div>
+    </div>
+    <div v-else-if="associationKeys.length>1" class="assoc-thumbs">
+      <el-image v-for="p in associationThumbs" :key="p.key" :src="p.src" fit="cover" class="assoc-thumbs__img"/>
+      <span class="muted">已选 {{ associationKeys.length }} 张照片</span>
+    </div>
+    <p>保存后即确认归属。{{ associationKeys.length>1?'所选长者追加到每张照片，保留已有关联。':'一张照片可分享给多位长者。' }}</p>
+    <el-input v-model="associationSearch" placeholder="搜索长者姓名 / 床位" clearable :prefix-icon="Search"/>
+    <div class="assoc-list">
+      <el-checkbox-group v-model="associationNames" class="assoc-list__grid">
+        <el-checkbox v-for="e in filteredAssociationElders" :key="e.bedNo" :value="e.name">{{ e.name }}（{{ e.bedNo }}）</el-checkbox>
+      </el-checkbox-group>
+      <el-empty v-if="!filteredAssociationElders.length" description="未找到符合条件的长者" :image-size="60"/>
+    </div>
+    <template #footer><el-button @click="associationDialog=false">取消</el-button><el-button type="primary" @click="saveAssociation">保存</el-button></template>
+  </el-dialog>
     <el-dialog v-model="uploadDialog" title="上传照片/视频" width="480px"><el-select v-model="uploadActivity" placeholder="选择照片来源" style="width:100%"><el-option label="直接上传（无工单来源）" value="library"/><el-option v-for="a in activeActivities.filter(a=>a.dispatched)" :key="a.id" :value="a.id" :label="a.name"/></el-select><el-select v-if="uploadActivity==='library'" v-model="uploadElders" multiple filterable placeholder="关联长者（可稍后分拣）" style="width:100%;margin-top:12px"><el-option v-for="e in elders" :key="e.bedNo" :value="e.name" :label="e.name+'（'+e.bedNo+'）'"/></el-select><p class="muted">系统自动记录上传时间；选择活动时保留活动来源。支持照片和视频文件。</p><input type="file" accept="image/*,video/*" multiple @change="pickUpload"/><template #footer><el-button @click="uploadDialog=false">取消</el-button><el-button type="primary" :loading="uploading" @click="upload">上传</el-button></template></el-dialog>
   </template>
 </div>
@@ -167,8 +185,11 @@ const pageSuggestions=computed(()=>currentPage.value.filter(p=>!p.elders.length&
 async function updatePhotos(rows:typeof allPhotos.value){for(const id of new Set(rows.map(p=>p.activityId))){const photos=rows.filter(p=>p.activityId===id).map(({key,activityId,activityName,...p})=>p);await command({type:id==='library'?'libraryPhotos':'photos',id,photos,updateOnly:true})}}
 async function runAI(){const rows=unconfirmed.value.filter(p=>p.sample).map(p=>({...p,aiProcessed:true,suggestions:Math.abs(p.id)%3===0?[]:[elders[Math.abs(p.id)%elders.length]!.name,...(Math.abs(p.id)%5===0?[elders[(Math.abs(p.id)+1)%elders.length]!.name]:[])]}));if(rows.length)await updatePhotos(rows);ElMessage.success('示例识别已完成，请浏览后确认；未识别照片可手动关联')}
 async function confirmPage(){const rows=pageSuggestions.value.map(p=>({...p,elders:[...p.suggestions!],suggestions:[]}));if(!rows.length)return;await updatePhotos(rows);ElMessage.success(`已确认 ${rows.length} 张照片，未识别照片仍保留待分拣`)}
-const associationDialog=ref(false),associationKeys=ref<string[]>([]),associationNames=ref<string[]>([])
-function openAssociation(keys:string[]){associationKeys.value=keys;const p=allPhotos.value.find(p=>p.key===keys[0]);associationNames.value=keys.length===1?[...(p?.elders.length?p.elders:p?.suggestions||[])]:[];associationDialog.value=true}
+const associationDialog=ref(false),associationKeys=ref<string[]>([]),associationNames=ref<string[]>([]),associationSearch=ref('')
+function openAssociation(keys:string[]){associationKeys.value=keys;associationSearch.value='';const p=allPhotos.value.find(p=>p.key===keys[0]);associationNames.value=keys.length===1?[...(p?.elders.length?p.elders:p?.suggestions||[])]:[];associationDialog.value=true}
+const associationPhoto=computed(()=>associationKeys.value.length===1?allPhotos.value.find(p=>p.key===associationKeys.value[0])||null:null)
+const associationThumbs=computed(()=>allPhotos.value.filter(p=>associationKeys.value.includes(p.key)).slice(0,6))
+const filteredAssociationElders=computed(()=>{const kw=associationSearch.value.trim();return kw?elders.filter(e=>e.name.includes(kw)||e.bedNo.includes(kw)):elders})
 async function saveAssociation(){if(associationKeys.value.length>1&&!associationNames.value.length)return ElMessage.warning('请选择长者');const rows=allPhotos.value.filter(p=>associationKeys.value.includes(p.key)).map(p=>({...p,elders:associationKeys.value.length>1?[...new Set([...p.elders,...associationNames.value])]:[...associationNames.value],suggestions:[]}));await updatePhotos(rows);associationDialog.value=false;selection.value=[];ElMessage.success('长者归属已保存')}
 async function deletePhotos(keys: string[]) {
   const targets = allPhotos.value.filter(photo => keys.includes(photo.key))
@@ -536,7 +557,21 @@ function exportHistory(name:string){
 .body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: $maia-gap-md; }
 .source { font-weight: $maia-font-weight-medium; color: $maia-color-text-primary; }
 .muted { font-size: $maia-font-size-xs; color: $maia-color-text-label; }
-.elder-line { display: flex; align-items: center; gap: $maia-gap-xs; }
+/* 分拣行：标签固定宽，选择按钮与标签同行居中对齐 */
+.elder-line { display: flex; align-items: center; gap: $maia-gap-xs; min-height: 24px; }
+.elder-line .elder-label { flex-shrink: 0; color: $maia-color-text-dark; }
+.elder-line .el-button { margin-left: 0; padding: 0; height: auto; line-height: 22px; white-space: normal; text-align: left; }
+.delete-link { margin-left: 0; padding: 0; height: auto; }
+
+/* 关联长者弹窗：照片大图 + 搜索复选框列表 */
+.assoc-photo { display: flex; flex-direction: column; align-items: center; gap: $maia-gap-sm; margin-bottom: $maia-gap-md; }
+.assoc-photo__img { width: 100%; height: 300px; border-radius: $maia-radius-lg; background: $maia-color-bg-gray; }
+.assoc-photo__meta { font-size: $maia-font-size-xs; }
+.assoc-thumbs { display: flex; align-items: center; gap: $maia-gap-sm; flex-wrap: wrap; margin-bottom: $maia-gap-md; }
+.assoc-thumbs__img { width: 72px; height: 72px; border-radius: $maia-radius-base; }
+.assoc-list { margin-top: $maia-gap-sm; max-height: 240px; overflow-y: auto; border: 1px solid $maia-color-border; border-radius: $maia-radius-base; padding: $maia-gap-sm; }
+.assoc-list__grid { display: grid; grid-template-columns: 1fr 1fr; gap: $maia-gap-xs $maia-gap-md; }
+.assoc-list__grid .el-checkbox { margin-right: 0; }
 
 .video-corner { position: absolute; right: $maia-gap-sm; bottom: $maia-gap-sm; width: 28px; height: 28px; border-radius: 50%; background: var(--el-text-color-secondary); display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px var(--el-border-color); }
 .play-triangle { display: block; width: 0; height: 0; border-left: 9px solid var(--el-bg-color); border-top: 6px solid transparent; border-bottom: 6px solid transparent; margin-left: 2px; }
