@@ -8,7 +8,7 @@
     <!-- ==================== Tab1 照片管理 ==================== -->
     <PageCard v-if="tab==='photos'" scroll-mode="inner" :body-padding="false">
       <el-form label-width="80px"><el-row :gutter="24"><el-col :xs="24" :sm="12" :lg="8"><el-form-item label="上传时间"><el-date-picker v-model="range" type="daterange" start-placeholder="开始日期" end-placeholder="结束日期" value-format="YYYY-MM-DD"/></el-form-item></el-col><el-col :xs="24" :sm="12" :lg="8"><el-form-item label="归属状态"><el-select v-model="status" placeholder="请选择归属状态"><el-option label="全部" value="all"/><el-option label="待分拣" value="pending"/><el-option label="已分拣" value="confirmed"/></el-select></el-form-item></el-col><el-col :xs="24" :sm="12" :lg="8"><el-form-item label="类型"><el-select v-model="mediaType" placeholder="请选择类型"><el-option label="全部" value="all"/><el-option label="照片" value="photo"/><el-option label="视频" value="video"/></el-select></el-form-item></el-col></el-row></el-form>
-      <div class="toolbar"><div><strong>全部照片（{{ filtered.length }}）</strong><span class="muted"> 活动照片自动汇集，无需重复同步</span></div><div><el-button @click="legacy">旧版原型参考</el-button><el-button @click="runAI" :disabled="!unconfirmed.length">AI自动分拣</el-button><el-button type="primary" :disabled="!pageSuggestions.length" @click="confirmPage">确认本页识别结果（{{ pageSuggestions.length }}）</el-button><el-button @click="openUpload">上传照片/视频</el-button></div></div>
+      <div class="toolbar"><div><strong>全部照片（{{ filtered.length }}）</strong><span class="muted"> 活动照片自动汇集，无需重复同步</span></div><div><el-button @click="legacy">旧版原型参考</el-button><el-button @click="openUpload">上传照片/视频</el-button></div></div>
       <div class="source-row">
         <span class="source-label">来源</span>
         <div class="kind-cards">
@@ -26,7 +26,7 @@
       <div class="summary">浏览照片，仅更正错误归属；AI建议需确认后才能供长者相册选用。未识别照片保留在照片库。</div>
       <div v-if="selection.length" class="batch"><span>已选 {{ selection.length }} 张</span><el-button @click="openAssociation(selection)">批量关联长者</el-button><el-button @click="deleteSelected">批量删除</el-button><el-button link @click="selection=[]">取消选择</el-button></div>
       <el-empty v-if="!filtered.length" description="暂无照片"/>
-      <div class="photo-grid"><article v-for="p in currentPage" :key="p.key"><div class="image"><el-image :src="p.src" :preview-src-list="currentPage.map(x=>x.src)" :initial-index="currentPage.indexOf(p)" fit="cover"/><el-tag class="status" :type="p.elders.length?'success':'warning'">{{ p.elders.length?'已分拣':'待分拣' }}</el-tag><span v-if="isVideo(p)" class="video-corner" title="视频"><i class="play-triangle"/></span><el-checkbox class="selection" v-model="selection" :value="p.key" :aria-label="'选择照片 '+p.label"/></div><div class="body"><span class="source">{{ p.activityName }}</span><span class="muted">{{ p.uploader }} · {{ p.time }}</span><div class="elder-line"><span class="elder-label">长者：</span><el-button link type="primary" @click="openAssociation([p.key])">{{ (p.elders.length?p.elders:p.suggestions||[]).join('、')||'选择长者' }}</el-button><el-tag v-if="!p.elders.length&&p.suggestions?.length" size="small">AI识别</el-tag></div><el-button class="delete-link" link type="danger" @click="deletePhotos([p.key])">删除照片</el-button></div></article></div>
+      <div class="photo-grid"><article v-for="p in currentPage" :key="p.key"><div class="image"><el-image :src="p.src" :preview-src-list="currentPage.map(x=>x.src)" :initial-index="currentPage.indexOf(p)" fit="cover"/><el-tag class="status" :type="p.elders.length?'success':'warning'">{{ p.elders.length?'已分拣':'待分拣' }}</el-tag><span v-if="isVideo(p)" class="video-corner" title="视频"><i class="play-triangle"/></span><el-checkbox class="selection" v-model="selection" :value="p.key" :aria-label="'选择照片 '+p.label"/></div><div class="body"><span class="source">{{ p.activityName }}</span><span class="muted">{{ p.uploader }} · {{ p.time }}</span><div class="elder-line"><span class="elder-label">长者：</span><el-button link type="primary" @click="openAssociation([p.key])">{{ (p.elders.length?p.elders:p.suggestions||[]).join('、')||'选择长者' }}</el-button><el-tag v-if="!p.elders.length&&p.suggestions?.length" size="small">AI识别</el-tag><el-button v-if="!p.elders.length&&p.suggestions?.length" link type="primary" size="small" @click="confirmOne(p)">确认</el-button></div><el-button class="delete-link" link type="danger" @click="deletePhotos([p.key])">删除照片</el-button></div></article></div>
       <el-pagination v-model:current-page="page" v-model:page-size="size" :total="filtered.length" :page-sizes="[10,20,50,100]" layout="total, sizes, prev, pager, next, jumper"/>
     </PageCard>
 
@@ -192,11 +192,13 @@ const filtered=computed(()=>allPhotos.value.filter(p=>(!activityKinds.value.leng
 watch([activityKinds,range,status,mediaType,photoKinds,size],()=>{page.value=1;selection.value=[]})
 watch(()=>photoKinds.value.includes('activity'),on=>{if(!on)activityKinds.value=[]})
 const currentPage=computed(()=>filtered.value.slice((page.value-1)*size.value,page.value*size.value))
-const unconfirmed=computed(()=>filtered.value.filter(p=>!p.elders.length))
-const pageSuggestions=computed(()=>currentPage.value.filter(p=>!p.elders.length&&p.suggestions?.length))
 async function updatePhotos(rows:typeof allPhotos.value){for(const id of new Set(rows.map(p=>p.activityId))){const photos=rows.filter(p=>p.activityId===id).map(({key,activityId,activityName,...p})=>p);await command({type:id==='library'?'libraryPhotos':'photos',id,photos,updateOnly:true})}}
-async function runAI(){const rows=unconfirmed.value.filter(p=>p.sample).map(p=>({...p,aiProcessed:true,suggestions:Math.abs(p.id)%3===0?[]:[elders[Math.abs(p.id)%elders.length]!.name,...(Math.abs(p.id)%5===0?[elders[(Math.abs(p.id)+1)%elders.length]!.name]:[])]}));if(rows.length)await updatePhotos(rows);ElMessage.success('示例识别已完成，请浏览后确认；未识别照片可手动关联')}
-async function confirmPage(){const rows=pageSuggestions.value.map(p=>({...p,elders:[...p.suggestions!],suggestions:[]}));if(!rows.length)return;await updatePhotos(rows);ElMessage.success(`已确认 ${rows.length} 张照片，未识别照片仍保留待分拣`)}
+/** 单张确认：一次只确认一张照片的 AI 识别归属 */
+async function confirmOne(p:typeof allPhotos.value[number]){
+  if(!p.suggestions?.length)return
+  await updatePhotos([{...p,elders:[...p.suggestions],suggestions:[]}])
+  ElMessage.success('已确认 1 张照片归属')
+}
 const associationDialog=ref(false),associationKeys=ref<string[]>([]),associationNames=ref<string[]>([]),associationSearch=ref('')
 function openAssociation(keys:string[]){associationKeys.value=keys;associationSearch.value='';const p=allPhotos.value.find(p=>p.key===keys[0]);associationNames.value=keys.length===1?[...(p?.elders.length?p.elders:p?.suggestions||[])]:[];associationDialog.value=true}
 const associationPhoto=computed(()=>associationKeys.value.length===1?allPhotos.value.find(p=>p.key===associationKeys.value[0])||null:null)
