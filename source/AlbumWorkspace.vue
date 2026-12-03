@@ -96,7 +96,7 @@
               <el-button @click="historySearch='';historyStatus='all'">重置</el-button>
             </div>
             <div class="toolbar-right">
-              <el-button type="primary" @click="openDirectUpload">上传照片/视频</el-button>
+              <el-button @click="openDirectUpload">上传照片/视频</el-button>
               <el-button @click="publishedDialog=true">查看历史相册</el-button>
               <el-button type="primary" :disabled="!historySelection.length" @click="pushHistory">推送相册（{{ historySelection.length }}）</el-button>
             </div>
