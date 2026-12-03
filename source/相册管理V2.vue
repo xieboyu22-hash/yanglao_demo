@@ -179,7 +179,12 @@
         </div>
       </div>
       <el-empty v-else description="暂无历史照片"/>
-      <template #footer><el-button @click="featuredPickDialog=false">关闭</el-button><el-button type="primary" @click="openExportConfirm">导出照片</el-button></template>
+      <template #footer>
+        <div class="pick-footer">
+          <div class="pick-footer__btns"><el-button @click="featuredPickDialog=false">关闭</el-button><el-button type="primary" @click="openExportConfirm">导出照片</el-button></div>
+          <div class="pick-footer__note">用户手册：退住后，选择照片构成精选相册导出</div>
+        </div>
+      </template>
     </el-dialog>
     <el-dialog v-model="exportConfirmDialog" title="确认导出" width="640px" align-center append-to-body>
       <div v-if="exportConfirmList.length" class="published-grid">
@@ -663,6 +668,10 @@ function exportHistory(name:string){
 .pick-x { position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; cursor: pointer; }
 .export-footer { display: flex; width: 100%; }
 .export-footer .el-button:first-child { margin-right: auto; }
+.pick-footer { width: 100%; }
+.pick-footer__btns { display: flex; justify-content: flex-end; gap: $maia-gap-sm; }
+.pick-footer__btns .el-button + .el-button { margin-left: 0; }
+.pick-footer__note { margin-top: $maia-gap-sm; text-align: right; font-size: $maia-font-size-xs; color: $maia-color-text-label; }
 /* 分拣行：标签与选择按钮同字号、同行居中对齐 */
 .elder-line { display: flex; align-items: center; gap: $maia-gap-xs; min-height: 24px; font-size: $maia-font-size-base; line-height: 24px; }
 .elder-line .elder-label { flex-shrink: 0; color: $maia-color-text-dark; font-size: $maia-font-size-base; }
