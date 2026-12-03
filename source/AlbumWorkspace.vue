@@ -114,7 +114,7 @@
                 <article v-for="p in g.list" :key="p.key">
                   <div class="image">
                     <el-image :src="p.src" fit="cover" :preview-src-list="[p.src]"/>
-                    <el-tag v-if="isPublished(p)" class="status" type="success">已推送</el-tag>
+                    <el-tag v-if="isPublished(p)" class="status" type="success">已精选</el-tag>
                     <span v-if="isVideo(p)" class="video-corner" title="视频"><i class="play-triangle"/></span>
                     <el-checkbox class="selection" :model-value="historySelection.includes(p.key)" :disabled="isPublished(p)" @change="toggleHistorySelect(p.key)" :aria-label="'选择 '+p.label"/>
                   </div>
