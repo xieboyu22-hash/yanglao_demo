@@ -98,6 +98,7 @@
             <div class="toolbar-right">
               <el-button @click="openDirectUpload">上传照片/视频</el-button>
               <el-button @click="publishedDialog=true">查看推送照片</el-button>
+              <el-button @click="openFeaturedPick">设置精选照片</el-button>
               <el-button type="primary" :disabled="!historySelection.length" @click="pushHistory">推送相册（{{ historySelection.length }}）</el-button>
             </div>
           </div>
@@ -163,6 +164,37 @@
       </div>
       <el-empty v-else description="暂无推送内容，可勾选照片后点【推送相册】"/>
       <template #footer><el-button @click="publishedDialog=false">关闭</el-button></template>
+    </el-dialog>
+    <el-dialog v-model="featuredPickDialog" :title="'设置精选照片 · '+historyElder" width="760px" align-center append-to-body>
+      <div v-if="featuredPickGroups.length" class="pick-scroll">
+        <div v-for="g in featuredPickGroups" :key="g.day" class="published-day">
+          <div class="published-day__head"><strong>{{ g.day }}</strong><span class="muted">共 {{ g.list.length }} 个</span></div>
+          <div class="published-grid">
+            <div v-for="p in g.list" :key="p.key" class="pick-thumb" :class="{on:featuredPickSelection.includes(p.key)}" @click="togglePick(p.key)">
+              <el-image :src="p.src" fit="cover"/>
+              <span v-if="isVideo(p)" class="video-corner" title="视频"><i class="play-triangle"/></span>
+              <el-checkbox class="selection" :model-value="featuredPickSelection.includes(p.key)" @click.stop @change="togglePick(p.key)" :aria-label="'选择 '+p.label"/>
+            </div>
+          </div>
+        </div>
+      </div>
+      <el-empty v-else description="暂无历史照片"/>
+      <template #footer><el-button @click="featuredPickDialog=false">关闭</el-button><el-button type="primary" @click="openExportConfirm">导出照片</el-button></template>
+    </el-dialog>
+    <el-dialog v-model="exportConfirmDialog" title="确认导出" width="640px" align-center append-to-body>
+      <div v-if="exportConfirmList.length" class="published-grid">
+        <div v-for="key in exportConfirmList" :key="key" class="pick-thumb">
+          <el-image :src="photoByKey(key)!.src" fit="cover"/>
+          <span class="pick-x" title="移除" @click="removePick(key)">×</span>
+        </div>
+      </div>
+      <el-empty v-else description="已全部移除，可点【添加照片】继续选择"/>
+      <template #footer>
+        <div class="export-footer">
+          <el-button @click="exportConfirmDialog=false;featuredPickDialog=true">添加照片</el-button>
+          <el-button type="primary" :disabled="!exportConfirmList.length" @click="confirmExport">确认导出</el-button>
+        </div>
+      </template>
     </el-dialog>
     <el-dialog v-model="uploadDialog" title="上传照片/视频" width="480px" align-center append-to-body><el-select v-model="uploadActivity" placeholder="选择照片来源" style="width:100%"><el-option label="直接上传（无工单来源）" value="library"/><el-option v-for="a in activeActivities.filter(a=>a.dispatched)" :key="a.id" :value="a.id" :label="a.name"/></el-select><el-select v-if="uploadActivity==='library'" v-model="uploadElders" multiple filterable collapse-tags collapse-tags-tooltip :max-collapse-tags="3" :suffix-icon="Search" placeholder="关联长者（可搜索、可全选）" style="width:100%;margin-top:12px" @change="handleUploadEldersChange"><el-option value="ALL" label="全选"/><el-option v-for="e in elders" :key="e.bedNo" :value="e.name" :label="e.name+'（'+e.bedNo+'）'"/></el-select><p class="muted">系统自动记录上传时间；选择活动时保留活动来源。支持照片和视频文件。</p><input type="file" accept="image/*,video/*" multiple @change="pickUpload"/><template #footer><el-button @click="uploadDialog=false">取消</el-button><el-button type="primary" :loading="uploading" @click="upload">上传</el-button></template></el-dialog>
   </template>
@@ -321,6 +353,30 @@ const historyPageGroups=computed(()=>{const m=new Map<string,any[]>();for(const 
 function toggleHistorySelect(key:string){if(pushedSetFor(historyElder.value).has(key))return;historySelection.value=historySelection.value.includes(key)?historySelection.value.filter(x=>x!==key):[...historySelection.value,key]}
 const selectedKinds=computed(()=>{const rows=allPhotos.value.filter(p=>historySelection.value.includes(p.key));return{photo:rows.filter(p=>!isVideo(p)).length,video:rows.filter(p=>isVideo(p)).length}})
 function albumKeyFor(name:string){return name+':'+new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'})}
+/** 设置精选照片：在全部历史照片中勾选 → 导出照片确认框 → 确认导出 */
+const featuredPickDialog=ref(false),exportConfirmDialog=ref(false)
+const featuredPickSelection=ref<string[]>([])
+function openFeaturedPick(){featuredPickSelection.value=[];featuredPickDialog.value=true}
+const featuredPickGroups=computed(()=>{const m=new Map<string,any[]>();for(const p of historyFiltered.value){const d=p.time.slice(0,10);m.set(d,[...(m.get(d)||[]),p])};return [...m.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([day,list])=>({day,list}))})
+const photoByKey=(key:string)=>allPhotos.value.find(p=>p.key===key)
+const exportConfirmList=computed(()=>featuredPickSelection.value.filter(k=>photoByKey(k)))
+function togglePick(key:string){featuredPickSelection.value=featuredPickSelection.value.includes(key)?featuredPickSelection.value.filter(x=>x!==key):[...featuredPickSelection.value,key]}
+function removePick(key:string){featuredPickSelection.value=featuredPickSelection.value.filter(x=>x!==key)}
+function openExportConfirm(){if(!featuredPickSelection.value.length)return ElMessage.warning('请先勾选要导出的照片');exportConfirmDialog.value=true}
+/** 确认导出：逐张触发下载 */
+function confirmExport(){
+  const list=exportConfirmList.value.map(k=>photoByKey(k)!).filter(Boolean)
+  if(!list.length)return ElMessage.warning('没有可导出的照片')
+  let n=0
+  for(const p of list){
+    const a=document.createElement('a');a.href=p.src
+    a.download=`精选-${historyElder.value}-${String(++n).padStart(2,'0')}${isVideo(p)?'.mp4':'.jpg'}`
+    document.body.appendChild(a);a.click();a.remove()
+  }
+  exportConfirmDialog.value=false;featuredPickDialog.value=false
+  featuredPickSelection.value=[]
+  ElMessage.success(`已导出 ${n} 张照片`)
+}
 /** 推送照片弹窗：该长者的每日已推送内容，按日期倒序 */
 const publishedDialog=ref(false)
 const publishedAlbumList=computed(()=>{
@@ -599,8 +655,14 @@ function exportHistory(name:string){
 .body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: $maia-gap-md; }
 .source { font-weight: $maia-font-weight-medium; color: $maia-color-text-primary; }
 .muted { font-size: $maia-font-size-xs; color: $maia-color-text-label; }
-/* 标签设置面板 */
-.tag-editor { display: flex; flex-direction: column; gap: $maia-gap-sm; }
+/* 设置精选照片弹窗 */
+.pick-scroll { max-height: 420px; overflow: auto; }
+.pick-thumb { position: relative; aspect-ratio: 1; border-radius: $maia-radius-sm; overflow: hidden; cursor: pointer; }
+.pick-thumb.on { outline: 2px solid var(--el-color-primary); outline-offset: -2px; }
+.pick-thumb .el-image { width: 100%; height: 100%; display: block; }
+.pick-x { position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; cursor: pointer; }
+.export-footer { display: flex; width: 100%; }
+.export-footer .el-button:first-child { margin-right: auto; }
 /* 分拣行：标签与选择按钮同字号、同行居中对齐 */
 .elder-line { display: flex; align-items: center; gap: $maia-gap-xs; min-height: 24px; font-size: $maia-font-size-base; line-height: 24px; }
 .elder-line .elder-label { flex-shrink: 0; color: $maia-color-text-dark; font-size: $maia-font-size-base; }
