@@ -27,7 +27,7 @@
       <div class="summary">浏览照片，仅更正错误归属；AI建议需确认后才能供长者相册选用。未识别照片保留在照片库。</div>
       <div v-if="selection.length" class="batch"><span>已选 {{ selection.length }} 张</span><el-button @click="openAssociation(selection)">批量关联长者</el-button><el-button @click="deleteSelected">批量删除</el-button><el-button link @click="selection=[]">取消选择</el-button></div>
       <el-empty v-if="!filtered.length" description="暂无照片"/>
-      <div class="photo-grid"><article v-for="p in currentPage" :key="p.key"><div class="image"><el-image :src="p.src" :preview-src-list="currentPage.map(x=>x.src)" :initial-index="currentPage.indexOf(p)" fit="cover"/><el-tag class="status" :type="p.elders.length?'success':'warning'">{{ p.elders.length?'已分拣':'待分拣' }}</el-tag><span v-if="isVideo(p)" class="video-corner" title="视频"><i class="play-triangle"/></span><el-checkbox class="selection" v-model="selection" :value="p.key" :aria-label="'选择照片 '+p.label"/></div><div class="body"><span class="source">{{ p.activityName }}</span><span class="muted">{{ p.uploader }} · {{ p.time }}</span><div class="elder-line"><span class="elder-label">长者：</span><el-button link type="primary" @click="openAssociation([p.key])">{{ (p.elders.length?p.elders:p.suggestions||[]).join('、')||'选择长者' }}</el-button><el-tag v-if="!p.elders.length&&p.suggestions?.length" size="small">AI识别</el-tag><el-button v-if="!p.elders.length&&p.suggestions?.length" link type="primary" @click="confirmOne(p)">确认</el-button></div><el-button class="delete-link" link type="danger" @click="deletePhotos([p.key])">删除照片</el-button></div></article></div>
+      <div class="photo-grid"><article v-for="p in currentPage" :key="p.key"><div class="image"><el-image :src="p.src" :preview-src-list="currentPage.map(x=>x.src)" :initial-index="currentPage.indexOf(p)" fit="cover"/><el-tag class="status" :type="p.elders.length?'success':'warning'">{{ p.elders.length?'已分拣':'待分拣' }}</el-tag><span v-if="isVideo(p)" class="video-corner" title="视频"><i class="play-triangle"/></span><el-checkbox class="selection" v-model="selection" :value="p.key" :aria-label="'选择照片 '+p.label"/></div><div class="body"><span class="source">{{ sourceLabel(p.activityName) }}</span><span class="muted">{{ p.uploader }} · {{ p.time }}</span><div class="elder-line"><span class="elder-label">长者：</span><el-button link type="primary" @click="openAssociation([p.key])">{{ (p.elders.length?p.elders:p.suggestions||[]).join('、')||'选择长者' }}</el-button><el-tag v-if="!p.elders.length&&p.suggestions?.length" size="small">AI识别</el-tag><el-button v-if="!p.elders.length&&p.suggestions?.length" link type="primary" @click="confirmOne(p)">确认</el-button></div><el-button class="delete-link" link type="danger" @click="deletePhotos([p.key])">删除照片</el-button></div></article></div>
       <el-pagination v-model:current-page="page" v-model:page-size="size" :total="filtered.length" :page-sizes="[10,20,50,100]" layout="total, sizes, prev, pager, next, jumper"/>
     </PageCard>
 
@@ -119,7 +119,7 @@
                     <el-checkbox class="selection" :model-value="historySelection.includes(p.key)" @change="toggleHistorySelect(p.key)" :aria-label="'选择 '+p.label"/>
                   </div>
                   <div class="body">
-                    <span class="source">{{ p.activityName }}</span>
+                    <span class="source">{{ sourceLabel(p.activityName) }}</span>
                     <span class="muted">{{ p.uploader }} · {{ p.time }}</span>
                     <div class="elder-line">
                       <el-button v-if="isPublished(p)" link type="danger" size="small" @click="removePublished(p)">从相册移除</el-button>
@@ -207,6 +207,8 @@ const allPhotos=computed(()=>[...activeActivities.value.flatMap(a=>a.photos.map(
 function isVideo(p:{id:number;label?:string}){const name=String(p.label||'');return /\.(mp4|mov|avi|webm)$/i.test(name)||/视频/.test(name)||Math.abs(Number(p.id))%5===0}
 /** 照片类型：直接上传归自主上传；名称含照护/护理/工单归照护工单；其余活动照片归活动工单 */
 function photoKind(p:{activityId:string;activityName?:string;sourceName?:string}):'care'|'activity'|'upload'{if(p.activityId==='library'||/手动上传|自主上传/.test(String(p.sourceName||'')))return 'upload';return /照护|护理|工单/.test(String(p.activityName||''))?'care':'activity'}
+/** 来源显示：增值工单等照护类工单统一归入「照护工单」大类展示 */
+function sourceLabel(name?:string){return String(name||'').replace('增值工单','照护工单')}
 const filtered=computed(()=>allPhotos.value.filter(p=>(!activityKinds.value.length||activityKinds.value.includes(p.activityId))&&(!range.value?.length||p.time.slice(0,10)>=range.value[0]!&&p.time.slice(0,10)<=range.value[1]!)&&(status.value==='all'||(status.value==='confirmed'?p.elders.length>0:!p.elders.length))&&(mediaType.value==='all'||(mediaType.value==='video')===isVideo(p))&&(!photoKinds.value||photoKind(p)===photoKinds.value)).sort((a,b)=>b.time.localeCompare(a.time)))
 watch([activityKinds,range,status,mediaType,photoKinds,size],()=>{page.value=1;selection.value=[]})
 watch(()=>photoKinds.value.includes('activity'),on=>{if(!on)activityKinds.value=[]})
