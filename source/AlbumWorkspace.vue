@@ -11,11 +11,12 @@
       <div class="toolbar"><div><strong>全部照片（{{ filtered.length }}）</strong><span class="muted"> 活动照片自动汇集，无需重复同步</span></div><div><el-button @click="legacy">旧版原型参考</el-button><el-button @click="openUpload">上传照片/视频</el-button></div></div>
       <div class="source-row">
         <span class="source-label">来源</span>
-        <el-select v-model="photoKinds" multiple filterable collapse-tags collapse-tags-tooltip :max-collapse-tags="3" :suffix-icon="Search" placeholder="请选择来源" style="width: 260px" @change="handleKindChange">
-          <el-option value="ALL" label="全选"/>
-          <el-option v-for="k in KIND_OPTIONS" :key="k.value" :value="k.value" :label="k.label"/>
-        </el-select>
-        <template v-if="photoKinds.includes('activity')">
+        <div class="kind-cards">
+          <button class="kind-card" :class="{ on: photoKinds === 'care' }" @click="toggleKind('care')">照护工单</button>
+          <button class="kind-card" :class="{ on: photoKinds === 'activity' }" @click="toggleKind('activity')">活动工单</button>
+          <button class="kind-card" :class="{ on: photoKinds === 'upload' }" @click="toggleKind('upload')">自主上传</button>
+        </div>
+        <template v-if="photoKinds === 'activity'">
           <span class="source-label">来源活动</span>
           <el-select v-model="activityKinds" multiple filterable collapse-tags collapse-tags-tooltip :max-collapse-tags="3" :suffix-icon="Search" placeholder="请选择来源活动" style="width: 280px" @change="handleActivityChange">
             <el-option value="ALL" label="全选"/>
@@ -173,17 +174,11 @@ const currentRole=inject<Ref<string>>('currentRole',ref('social_worker'))
 const canManage=computed(()=>currentRole.value==='social_worker')
 /** 支持 ?tab=photos|elders 直达指定标签（原型演示用，非法值回退默认 Tab） */
 function readTabQuery(key:string,allowed:string[],fallback:string){const v=new URLSearchParams(window.location.search).get(key)||'';return allowed.includes(v)?v:fallback}
-const route=useRoute(),router=useRouter(),tab=ref(readTabQuery('tab',['photos','elders'],'photos')),activityKinds=ref<string[]>([]),range=ref<string[]>([]),status=ref('all'),mediaType=ref('all'),photoKinds=ref<string[]>([]),page=ref(1),size=ref(20),selection=ref<string[]>([])
+const route=useRoute(),router=useRouter(),tab=ref(readTabQuery('tab',['photos','elders'],'photos')),activityKinds=ref<string[]>([]),range=ref<string[]>([]),status=ref('all'),mediaType=ref('all'),photoKinds=ref(''),page=ref(1),size=ref(20),selection=ref<string[]>([])
 /** 兼容旧引用（上传默认来源 / 旧版跳转）：取第一个勾选的活动 */
 const activityFilter=computed(()=>activityKinds.value[0]||'')
-function toggleKind(kind:string){const s=new Set(photoKinds.value);s.has(kind)?s.delete(kind):s.add(kind);photoKinds.value=[...s];if(kind==='activity'&&!s.has('activity'))activityKinds.value=[]}
-const KIND_OPTIONS=[{value:'care',label:'照护工单'},{value:'activity',label:'活动工单'},{value:'upload',label:'自主上传'}] as const
-/** 「全选」选项：未全选时点击 → 全选；已全选时点击 → 清空 */
-function handleKindChange(vals:string[]){
-  if(!vals.includes('ALL'))return
-  const rest=vals.filter(v=>v!=='ALL')
-  photoKinds.value=rest.length===KIND_OPTIONS.length?[]:KIND_OPTIONS.map(k=>k.value)
-}
+/** 来源卡片单选：点击选中，再点同一张取消（回到全部）；切换非活动工单时清空来源活动 */
+function toggleKind(kind:string){photoKinds.value=photoKinds.value===kind?'':kind;if(photoKinds.value!=='activity')activityKinds.value=[]}
 function handleActivityChange(vals:string[]){
   if(!vals.includes('ALL'))return
   const all=activeActivities.value.map(a=>a.id)
@@ -191,14 +186,14 @@ function handleActivityChange(vals:string[]){
   activityKinds.value=rest.length===all.length?[]:all
 }
 const navTabs=[{name:'photos',label:'照片管理'},{name:'elders',label:'长者相册'}]
-watch(()=>route.query.activity,v=>{const id=typeof v==='string'?v:'';if(id){activityKinds.value=[id];if(!photoKinds.value.includes('activity'))photoKinds.value=[...photoKinds.value,'activity'];tab.value='photos'}},{immediate:true})
+watch(()=>route.query.activity,v=>{const id=typeof v==='string'?v:'';if(id){activityKinds.value=[id];photoKinds.value='activity';tab.value='photos'}},{immediate:true})
 const activeActivities=computed(()=>activities.value.filter(a=>!a.deleted))
 const allPhotos=computed(()=>[...activeActivities.value.flatMap(a=>a.photos.map(p=>({...p,key:a.id+':'+p.id,activityId:a.id,activityName:a.name}))),...libraryPhotos.value.map(p=>({...p,key:'library:'+p.id,activityId:'library',activityName:p.sourceName}))])
 /** 视频判定：真实数据看文件扩展名/名称；演示数据按 id 规则标出一部分视频，便于查看效果 */
 function isVideo(p:{id:number;label?:string}){const name=String(p.label||'');return /\.(mp4|mov|avi|webm)$/i.test(name)||/视频/.test(name)||Math.abs(Number(p.id))%5===0}
 /** 照片类型：直接上传归自主上传；名称含照护/护理/工单归照护工单；其余活动照片归活动工单 */
 function photoKind(p:{activityId:string;activityName?:string;sourceName?:string}):'care'|'activity'|'upload'{if(p.activityId==='library'||/手动上传|自主上传/.test(String(p.sourceName||'')))return 'upload';return /照护|护理|工单/.test(String(p.activityName||''))?'care':'activity'}
-const filtered=computed(()=>allPhotos.value.filter(p=>(!activityKinds.value.length||activityKinds.value.includes(p.activityId))&&(!range.value?.length||p.time.slice(0,10)>=range.value[0]!&&p.time.slice(0,10)<=range.value[1]!)&&(status.value==='all'||(status.value==='confirmed'?p.elders.length>0:!p.elders.length))&&(mediaType.value==='all'||(mediaType.value==='video')===isVideo(p))&&(!photoKinds.value.length||photoKinds.value.includes(photoKind(p)))).sort((a,b)=>b.time.localeCompare(a.time)))
+const filtered=computed(()=>allPhotos.value.filter(p=>(!activityKinds.value.length||activityKinds.value.includes(p.activityId))&&(!range.value?.length||p.time.slice(0,10)>=range.value[0]!&&p.time.slice(0,10)<=range.value[1]!)&&(status.value==='all'||(status.value==='confirmed'?p.elders.length>0:!p.elders.length))&&(mediaType.value==='all'||(mediaType.value==='video')===isVideo(p))&&(!photoKinds.value||photoKind(p)===photoKinds.value)).sort((a,b)=>b.time.localeCompare(a.time)))
 watch([activityKinds,range,status,mediaType,photoKinds,size],()=>{page.value=1;selection.value=[]})
 watch(()=>photoKinds.value.includes('activity'),on=>{if(!on)activityKinds.value=[]})
 const currentPage=computed(()=>filtered.value.slice((page.value-1)*size.value,page.value*size.value))
@@ -618,6 +613,27 @@ function exportHistory(name:string){
 .kind-checkboxes { display: flex; align-items: center; gap: 16px; min-height: 32px; flex-wrap: wrap; }
 .kind-checkboxes .el-checkbox { margin-right: 0; }
 .activity-checks { max-height: 88px; overflow-y: auto; align-items: flex-start; padding-right: $maia-gap-sm; }
-/* 来源下拉（多选 + 搜索 + 全选） */
+/* 来源卡片式单选（选中态红色），选中活动工单时右侧同一行弹出来源活动多选下拉 */
 .source-row .el-select { flex-shrink: 0; }
+.kind-cards { display: flex; align-items: center; gap: $maia-gap-sm; flex-wrap: wrap; min-height: 32px; }
+.kind-card {
+  padding: 8px $maia-gap-lg;
+  border: 1px solid transparent;
+  border-radius: $maia-radius-base;
+  background: $maia-color-bg-table-header;
+  font-size: $maia-font-size-base;
+  color: $maia-color-text-dark;
+  cursor: pointer;
+  transition: all 0.15s;
+
+  &:hover { color: $maia-color-danger; }
+
+  &.on {
+    background: $maia-color-bg-card;
+    color: $maia-color-danger;
+    font-weight: $maia-font-weight-medium;
+    border-color: rgba($maia-color-danger, 0.4);
+    box-shadow: $maia-shadow-sm;
+  }
+}
 </style>
