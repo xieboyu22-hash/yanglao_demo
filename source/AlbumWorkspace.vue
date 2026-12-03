@@ -137,7 +137,7 @@
     </PageCard>
 
     <!-- ==================== 弹窗 ==================== -->
-    <el-dialog v-model="associationDialog" :title="associationKeys.length>1?'批量关联长者':'关联长者'" width="640px">
+    <el-dialog v-model="associationDialog" :title="associationKeys.length>1?'批量关联长者':'关联长者'" width="640px" align-center append-to-body>
     <div v-if="associationKeys.length===1&&associationPhoto" class="assoc-photo">
       <el-image :src="associationPhoto.src" fit="contain" :preview-src-list="[associationPhoto.src]" class="assoc-photo__img"/>
       <div class="assoc-photo__meta muted">{{ associationPhoto.activityName }} · {{ associationPhoto.uploader }} · {{ associationPhoto.time }}</div>
@@ -156,7 +156,7 @@
     </div>
     <template #footer><el-button @click="associationDialog=false">取消</el-button><el-button type="primary" @click="saveAssociation">保存</el-button></template>
   </el-dialog>
-    <el-dialog v-model="uploadDialog" title="上传照片/视频" width="480px"><el-select v-model="uploadActivity" placeholder="选择照片来源" style="width:100%"><el-option label="直接上传（无工单来源）" value="library"/><el-option v-for="a in activeActivities.filter(a=>a.dispatched)" :key="a.id" :value="a.id" :label="a.name"/></el-select><el-select v-if="uploadActivity==='library'" v-model="uploadElders" multiple filterable placeholder="关联长者（可稍后分拣）" style="width:100%;margin-top:12px"><el-option v-for="e in elders" :key="e.bedNo" :value="e.name" :label="e.name+'（'+e.bedNo+'）'"/></el-select><p class="muted">系统自动记录上传时间；选择活动时保留活动来源。支持照片和视频文件。</p><input type="file" accept="image/*,video/*" multiple @change="pickUpload"/><template #footer><el-button @click="uploadDialog=false">取消</el-button><el-button type="primary" :loading="uploading" @click="upload">上传</el-button></template></el-dialog>
+    <el-dialog v-model="uploadDialog" title="上传照片/视频" width="480px" align-center append-to-body><el-select v-model="uploadActivity" placeholder="选择照片来源" style="width:100%"><el-option label="直接上传（无工单来源）" value="library"/><el-option v-for="a in activeActivities.filter(a=>a.dispatched)" :key="a.id" :value="a.id" :label="a.name"/></el-select><el-select v-if="uploadActivity==='library'" v-model="uploadElders" multiple filterable placeholder="关联长者（可稍后分拣）" style="width:100%;margin-top:12px"><el-option v-for="e in elders" :key="e.bedNo" :value="e.name" :label="e.name+'（'+e.bedNo+'）'"/></el-select><p class="muted">系统自动记录上传时间；选择活动时保留活动来源。支持照片和视频文件。</p><input type="file" accept="image/*,video/*" multiple @change="pickUpload"/><template #footer><el-button @click="uploadDialog=false">取消</el-button><el-button type="primary" :loading="uploading" @click="upload">上传</el-button></template></el-dialog>
   </template>
 </div>
 </template>
@@ -578,11 +578,11 @@ function exportHistory(name:string){
 
 /* 关联长者弹窗：照片大图 + 搜索复选框列表 */
 .assoc-photo { display: flex; flex-direction: column; align-items: center; gap: $maia-gap-sm; margin-bottom: $maia-gap-md; }
-.assoc-photo__img { width: 100%; height: 300px; border-radius: $maia-radius-lg; background: $maia-color-bg-gray; }
+.assoc-photo__img { width: 100%; height: 240px; border-radius: $maia-radius-lg; background: $maia-color-bg-gray; }
 .assoc-photo__meta { font-size: $maia-font-size-xs; }
 .assoc-thumbs { display: flex; align-items: center; gap: $maia-gap-sm; flex-wrap: wrap; margin-bottom: $maia-gap-md; }
 .assoc-thumbs__img { width: 72px; height: 72px; border-radius: $maia-radius-base; }
-.assoc-list { margin-top: $maia-gap-sm; max-height: 240px; overflow-y: auto; border: 1px solid $maia-color-border; border-radius: $maia-radius-base; padding: $maia-gap-sm; }
+.assoc-list { margin-top: $maia-gap-sm; max-height: 200px; overflow-y: auto; border: 1px solid $maia-color-border; border-radius: $maia-radius-base; padding: $maia-gap-sm; }
 .assoc-list__grid { display: grid; grid-template-columns: 1fr 1fr; gap: $maia-gap-xs $maia-gap-md; }
 .assoc-list__grid .el-checkbox { margin-right: 0; }
 
