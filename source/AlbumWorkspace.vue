@@ -91,13 +91,14 @@
           <div class="album-toolbar">
             <div class="toolbar-left">
               <el-input v-model="historySearch" placeholder="搜索来源 / 文件名" clearable :prefix-icon="Search" style="width: 240px" />
-              <el-select v-model="historyStatus" style="width: 130px"><el-option label="全部" value="all"/><el-option label="已推送" value="published"/><el-option label="未推送" value="unpublished"/></el-select>
+              <el-select v-model="historyStatus" style="width: 130px"><el-option label="全部" value="all"/><el-option label="已精选" value="featured"/><el-option label="已推送" value="pushed"/><el-option label="未推送" value="unpushed"/></el-select>
               <el-button type="primary" @click="noop">查询</el-button>
               <el-button @click="historySearch='';historyStatus='all'">重置</el-button>
             </div>
             <div class="toolbar-right">
               <el-button @click="openDirectUpload">上传照片/视频</el-button>
               <el-button @click="publishedDialog=true">查看精选相册</el-button>
+              <el-button type="primary" :disabled="!historySelection.length" @click="featureHistory">设为精选（{{ historySelection.length }}）</el-button>
               <el-button type="primary" :disabled="!historySelection.length" @click="pushHistory">推送相册（{{ historySelection.length }}）</el-button>
             </div>
           </div>
@@ -114,15 +115,19 @@
                 <article v-for="p in g.list" :key="p.key">
                   <div class="image">
                     <el-image :src="p.src" fit="cover" :preview-src-list="[p.src]"/>
-                    <el-tag v-if="isPublished(p)" class="status" type="success">已精选</el-tag>
+                    <div class="status-group">
+                      <el-tag v-if="isFeatured(p)" type="warning">已精选</el-tag>
+                      <el-tag v-if="isPushed(p)" type="success">已推送</el-tag>
+                    </div>
                     <span v-if="isVideo(p)" class="video-corner" title="视频"><i class="play-triangle"/></span>
-                    <el-checkbox class="selection" :model-value="historySelection.includes(p.key)" :disabled="isPublished(p)" @change="toggleHistorySelect(p.key)" :aria-label="'选择 '+p.label"/>
+                    <el-checkbox class="selection" :model-value="historySelection.includes(p.key)" :disabled="isPushed(p)" @change="toggleHistorySelect(p.key)" :aria-label="'选择 '+p.label"/>
                   </div>
                   <div class="body">
                     <span class="source">{{ sourceLabel(p.activityName) }}</span>
                     <span class="muted">{{ p.uploader }} · {{ p.time }}</span>
                     <div class="elder-line">
-                      <el-button v-if="isPublished(p)" link type="danger" size="small" @click="removePublished(p)">从相册移除</el-button>
+                      <el-button v-if="isFeatured(p)" link type="warning" size="small" @click="removeFeatured(p)">取消精选</el-button>
+                      <el-button v-if="isPushed(p)" link type="danger" size="small" @click="removePushed(p)">撤回推送</el-button>
                     </div>
                   </div>
                 </article>
@@ -165,7 +170,7 @@
           </div>
         </div>
       </div>
-      <el-empty v-else description="暂无已发布的相册"/>
+      <el-empty v-else description="暂无精选内容，可勾选照片后点【设为精选】"/>
       <template #footer><el-button @click="publishedDialog=false">关闭</el-button></template>
     </el-dialog>
     <el-dialog v-model="uploadDialog" title="上传照片/视频" width="480px" align-center append-to-body><el-select v-model="uploadActivity" placeholder="选择照片来源" style="width:100%"><el-option label="直接上传（无工单来源）" value="library"/><el-option v-for="a in activeActivities.filter(a=>a.dispatched)" :key="a.id" :value="a.id" :label="a.name"/></el-select><el-select v-if="uploadActivity==='library'" v-model="uploadElders" multiple filterable collapse-tags collapse-tags-tooltip :max-collapse-tags="3" :suffix-icon="Search" placeholder="关联长者（可搜索、可全选）" style="width:100%;margin-top:12px" @change="handleUploadEldersChange"><el-option value="ALL" label="全选"/><el-option v-for="e in elders" :key="e.bedNo" :value="e.name" :label="e.name+'（'+e.bedNo+'）'"/></el-select><p class="muted">系统自动记录上传时间；选择活动时保留活动来源。支持照片和视频文件。</p><input type="file" accept="image/*,video/*" multiple @change="pickUpload"/><template #footer><el-button @click="uploadDialog=false">取消</el-button><el-button type="primary" :loading="uploading" @click="upload">上传</el-button></template></el-dialog>
@@ -181,7 +186,7 @@ import { Search, ArrowDown } from '@element-plus/icons-vue'
 import NavTabs from '@/components/通用组件/NavTabs.vue'
 import PageCard from '@/components/通用组件/PageCard.vue'
 import {activities as legacyActivities} from '../活动管理/mock'
-import {activities,elders,albums,libraryPhotos,deletionImpact,command,formatTime,type Photo} from '../活动管理/activityModel'
+import {activities,elders,albums,featured,libraryPhotos,deletionImpact,command,formatTime,type Photo} from '../活动管理/activityModel'
 import { allElders, PROJECT_BAOSHAN } from '../药品管理/长者数据'
 const {confirm} = useMaiaConfirm()
 const currentRole=inject<Ref<string>>('currentRole',ref('social_worker'))
@@ -284,19 +289,22 @@ const allAlbumElders=computed<AlbumElderLite[]>(()=>{
 })
 const projectList=[...new Set(allAlbumElders.value.map(e=>e.projectName))]
 const albumProject=ref(projectList[0])
-const ALBUM_TAGS=['有照片','已发布'] as const
+const ALBUM_TAGS=['有照片','已推送'] as const
 const albumSearch=ref(''),albumTags=ref<Set<string>>(new Set())
 const allFloors=[...new Set(allElders.map(e=>e.floor))]
 const collapsedFloors=ref<Set<string>>(new Set())
 function toggleFloor(floor:string){const s=new Set(collapsedFloors.value);s.has(floor)?s.delete(floor):s.add(floor);collapsedFloors.value=s}
 function toggleAlbumTag(t:string){const s=new Set(albumTags.value);s.has(t)?s.delete(t):s.add(t);albumTags.value=s}
 function bedFullText(e:{floor:string;room:string;bedNo:string}){const floorNum=e.floor.replace('层','').padStart(2,'0');const roomNum=e.room.replace('房','');return `F${floorNum}层1-${roomNum}房${e.bedNo}床`}
-/** 该长者名下已推送的内容 key 集合（历次发布记录） */
-function publishedSetFor(name:string){const ids=new Set<string>();for(const [key,a] of Object.entries(albums.value))if(key.startsWith(name+':'))a.ids.forEach(i=>ids.add(i));return ids}
-function isPublished(p:{key:string}){return historyElder.value?publishedSetFor(historyElder.value).has(p.key):false}
-/** 历史全部内容 = 历次发布记录 + 当前已确认归属，按时间倒序 */
+/** 该长者名下已推送的内容 key 集合（历次推送记录） */
+function pushedSetFor(name:string){const ids=new Set<string>();for(const [key,a] of Object.entries(albums.value))if(key.startsWith(name+':'))a.ids.forEach(i=>ids.add(i));return ids}
+/** 该长者名下已精选的内容 key 集合（与推送完全独立） */
+function featuredSetFor(name:string){const ids=new Set<string>();for(const [key,a] of Object.entries(featured.value))if(key.startsWith(name+':'))a.ids.forEach(i=>ids.add(i));return ids}
+function isPushed(p:{key:string}){return historyElder.value?pushedSetFor(historyElder.value).has(p.key):false}
+function isFeatured(p:{key:string}){return historyElder.value?featuredSetFor(historyElder.value).has(p.key):false}
+/** 历史全部内容 = 历次推送/精选记录 + 当前已确认归属，按时间倒序 */
 function historyRows(name:string){
-  const ids=new Set([...confirmedFor(name).map(p=>p.key),...publishedSetFor(name)])
+  const ids=new Set([...confirmedFor(name).map(p=>p.key),...pushedSetFor(name),...featuredSetFor(name)])
   return allPhotos.value.filter(p=>ids.has(p.key)).sort((a,b)=>b.time.localeCompare(a.time))
 }
 const albumElderTree=computed(()=>{
@@ -306,8 +314,8 @@ const albumElderTree=computed(()=>{
   if(albumTags.value.size){
     list=list.filter(e=>{
       const has=historyRows(e.name).length>0
-      const published=publishedSetFor(e.name).size>0
-      return (albumTags.value.has('有照片')&&has)||(albumTags.value.has('已发布')&&published)
+      const published=pushedSetFor(e.name).size>0
+      return (albumTags.value.has('有照片')&&has)||(albumTags.value.has('已推送')&&published)
     })
   }
   const floors=[...new Set(list.map(e=>e.floor))]
@@ -317,19 +325,25 @@ function openHistory(name:string){
   historyElder.value=name;historySelection.value=[];historySearch.value='';historyStatus.value='all';historyPageNo.value=1
 }
 const currentElderInfo=computed(()=>allAlbumElders.value.find(e=>e.name===historyElder.value)||null)
-const historyFiltered=computed(()=>historyRows(historyElder.value).filter(p=>(!historySearch.value.trim()||p.activityName.includes(historySearch.value.trim())||p.label.includes(historySearch.value.trim()))&&(historyStatus.value==='all'||(historyStatus.value==='published')===isPublished(p))))
+const historyFiltered=computed(()=>historyRows(historyElder.value).filter(p=>{
+  if(historySearch.value.trim()&&!p.activityName.includes(historySearch.value.trim())&&!p.label.includes(historySearch.value.trim()))return false
+  if(historyStatus.value==='featured')return isFeatured(p)
+  if(historyStatus.value==='pushed')return isPushed(p)
+  if(historyStatus.value==='unpushed')return !isPushed(p)
+  return true
+}))
 watch([historySearch,historyStatus,historySize],()=>{historyPageNo.value=1})
 watch(allPhotos,photos=>{historySelection.value=historySelection.value.filter(key=>photos.some(p=>p.key===key))})
 const historyPageList=computed(()=>historyFiltered.value.slice((historyPageNo.value-1)*historySize.value,historyPageNo.value*historySize.value))
 const historyPageGroups=computed(()=>{const m=new Map<string,any[]>();for(const p of historyPageList.value){const d=p.time.slice(0,10);m.set(d,[...(m.get(d)||[]),p])};return [...m.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([day,list])=>({day,list}))})
-function toggleHistorySelect(key:string){if(publishedSetFor(historyElder.value).has(key))return;historySelection.value=historySelection.value.includes(key)?historySelection.value.filter(x=>x!==key):[...historySelection.value,key]}
+function toggleHistorySelect(key:string){if(pushedSetFor(historyElder.value).has(key))return;historySelection.value=historySelection.value.includes(key)?historySelection.value.filter(x=>x!==key):[...historySelection.value,key]}
 const selectedKinds=computed(()=>{const rows=allPhotos.value.filter(p=>historySelection.value.includes(p.key));return{photo:rows.filter(p=>!isVideo(p)).length,video:rows.filter(p=>isVideo(p)).length}})
 function albumKeyFor(name:string){return name+':'+new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'})}
-/** 历史相册弹窗：该长者的每日已发布相册，按日期倒序 */
+/** 精选相册弹窗：该长者的每日已精选内容（独立于推送），按日期倒序 */
 const publishedDialog=ref(false)
 const publishedAlbumList=computed(()=>{
   const rows:{day:string;time:string;items:any[]}[]=[]
-  for(const [key,a] of Object.entries(albums.value)){
+  for(const [key,a] of Object.entries(featured.value)){
     if(!key.startsWith(historyElder.value+':'))continue
     const day=key.slice(historyElder.value.length+1)
     const items=allPhotos.value.filter(p=>a.ids.includes(p.key))
@@ -337,10 +351,10 @@ const publishedAlbumList=computed(()=>{
   }
   return rows.sort((x,y)=>y.day.localeCompare(x.day))
 })
-/** 推送：勾选的历史全部内容并入当日已发布相册（二次确认） */
+/** 推送：勾选内容并入当日推送相册（二次确认）；已推送的自动跳过 */
 async function pushHistory(){
-  const publishedSet=publishedSetFor(historyElder.value)
-  const keys=historySelection.value.filter(k=>!publishedSet.has(k))
+  const pushedSet=pushedSetFor(historyElder.value)
+  const keys=historySelection.value.filter(k=>!pushedSet.has(k))
   if(!keys.length)return ElMessage.warning('请先勾选要推送的照片/视频')
   const rows=allPhotos.value.filter(p=>keys.includes(p.key))
   try{
@@ -354,27 +368,59 @@ async function pushHistory(){
     ElMessage.success('相册已推送')
   }catch(error){ElMessage.error(error instanceof Error?error.message:'推送失败，请重试')}
 }
-/** 从已发布相册中移除（二次确认，不删除照片本身） */
-async function removePublished(p:{key:string;id:number}){
+/** 设为精选：勾选内容并入当日精选记录（与推送互相独立，二次确认）；已精选的自动跳过 */
+async function featureHistory(){
+  const featuredSet=featuredSetFor(historyElder.value)
+  const keys=historySelection.value.filter(k=>!featuredSet.has(k))
+  if(!keys.length)return ElMessage.warning('请先勾选要设为精选的照片/视频')
+  const rows=allPhotos.value.filter(p=>keys.includes(p.key))
+  try{
+    await confirm({title:'设为精选',message:`确认将所选 ${rows.length} 个内容（照片 ${selectedKinds.value.photo} · 视频 ${selectedKinds.value.video}）加入精选相册？精选与推送互相独立，可单独撤回。`,confirmText:'确认精选'})
+  }catch{return}
+  try{
+    const key=albumKeyFor(historyElder.value)
+    const merged=[...new Set([...(featured.value[key]?.ids||[]),...keys])]
+    await command({type:'feature',key,value:{ids:merged,time:formatTime(Date.now())}})
+    historySelection.value=[]
+    ElMessage.success('已加入精选相册')
+  }catch(error){ElMessage.error(error instanceof Error?error.message:'操作失败，请重试')}
+}
+/** 撤回精选：仅从精选记录移除，不影响推送状态（二次确认） */
+async function removeFeatured(p:{key:string}){
+  const keys=Object.entries(featured.value).filter(([k,a])=>k.startsWith(historyElder.value+':')&&a.ids.includes(p.key)).map(([k])=>k)
+  if(!keys.length)return
+  try{
+    await confirm({title:'取消精选',message:'确认将该内容从精选相册中移除？不影响其推送状态，内容仍保留在相册库。',confirmText:'确认取消',danger:true})
+  }catch{return}
+  try{
+    for(const key of keys){
+      const rest=(featured.value[key]!.ids).filter(i=>i!==p.key)
+      await command({type:'feature',key,value:{ids:rest,time:featured.value[key]!.time}})
+    }
+    ElMessage.success('已取消精选')
+  }catch(error){ElMessage.error(error instanceof Error?error.message:'操作失败，请重试')}
+}
+/** 撤回推送：仅从推送记录移除，不影响精选状态（二次确认，不删除照片本身） */
+async function removePushed(p:{key:string}){
   const keys=Object.entries(albums.value).filter(([k,a])=>k.startsWith(historyElder.value+':')&&a.ids.includes(p.key)).map(([k])=>k)
   if(!keys.length)return
   try{
-    await confirm({title:'从相册移除',message:'确认将该内容从已发布相册中移除？家属端将不再展示，照片仍保留在相册库。',confirmText:'确认移除',danger:true})
+    await confirm({title:'撤回推送',message:'确认撤回该内容的推送？家属端将不再展示，不影响其精选状态，内容仍保留在相册库。',confirmText:'确认撤回',danger:true})
   }catch{return}
   try{
     for(const key of keys){
       const rest=(albums.value[key]!.ids).filter(i=>i!==p.key)
       await command({type:'publish',key,value:{ids:rest,time:albums.value[key]!.time}})
     }
-    ElMessage.success('已从相册中移除')
-  }catch(error){ElMessage.error(error instanceof Error?error.message:'移除失败，请重试')}
+    ElMessage.success('已撤回推送')
+  }catch(error){ElMessage.error(error instanceof Error?error.message:'撤回失败，请重试')}
 }
 function handleViewArchive(){if(currentElderInfo.value)router.push('/customer/detail/'+currentElderInfo.value.id)}
 function exportHistory(name:string){
   const rows=historyRows(name)
   if(!rows.length)return ElMessage.warning('暂无历史相册内容，无法导出')
   const esc=(s:unknown)=>'"'+String(s??'').replace(/"/g,'""')+'"'
-  const lines=[['归属日期','来源','上传时间','上传者','类型','文件','关联长者','推送状态'].map(esc).join(','),...rows.map(p=>[p.time.slice(0,10),p.activityName,p.time,p.uploader,isVideo(p)?'视频':'照片',p.label,p.elders.join('、'),isPublished(p)?'已推送':'未推送'].map(esc).join(','))]
+  const lines=[['归属日期','来源','上传时间','上传者','类型','文件','关联长者','精选状态','推送状态'].map(esc).join(','),...rows.map(p=>[p.time.slice(0,10),p.activityName,p.time,p.uploader,isVideo(p)?'视频':'照片',p.label,p.elders.join('、'),isFeatured(p)?'已精选':'未精选',isPushed(p)?'已推送':'未推送'].map(esc).join(','))]
   const url=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}))
   const a=document.createElement('a');a.href=url;a.download=name+' - 历史相册.csv';a.click();URL.revokeObjectURL(url)
   ElMessage.success('相册已导出')
@@ -612,7 +658,7 @@ function exportHistory(name:string){
 .photo-grid article { border: 1px solid $maia-color-border; border-radius: $maia-radius-lg; overflow: hidden; background: $maia-color-bg-card; }
 .image { height: 150px; position: relative; }
 .image .el-image { width: 100%; height: 100%; }
-.status { position: absolute; top: $maia-gap-sm; left: $maia-gap-sm; }
+.status-group { position: absolute; top: $maia-gap-sm; left: $maia-gap-sm; display: flex; gap: $maia-gap-xs; }
 .selection { position: absolute; right: $maia-gap-sm; top: $maia-gap-xs; background: $maia-color-bg-card; border-radius: $maia-radius-sm; padding: 0 4px; }
 .body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: $maia-gap-md; }
 .source { font-weight: $maia-font-weight-medium; color: $maia-color-text-primary; }
