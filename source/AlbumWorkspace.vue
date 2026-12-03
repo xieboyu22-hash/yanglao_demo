@@ -84,8 +84,6 @@
                 <span>{{ bedFullText(currentElderInfo) }}</span>
                 <span class="info-divider"></span>
                 <span>照护{{ currentElderInfo.careLevel }}</span>
-                <template v-if="currentElderInfo.diseases"><span class="info-divider"></span><span>疾病：<span class="danger-text">{{ currentElderInfo.diseases }}</span></span></template>
-                <template v-if="currentElderInfo.allergy"><span class="info-divider"></span><span>过敏：<span class="danger-text">{{ currentElderInfo.allergy }}</span></span></template>
               </div>
             </div>
           </div>
