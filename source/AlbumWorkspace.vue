@@ -613,7 +613,8 @@ function exportHistory(name:string){
 .elder-line { display: flex; align-items: center; gap: $maia-gap-xs; min-height: 24px; font-size: $maia-font-size-base; line-height: 24px; }
 .elder-line .elder-label { flex-shrink: 0; color: $maia-color-text-dark; font-size: $maia-font-size-base; }
 .elder-line .el-button { margin-left: 0; padding: 0; height: auto; font-size: $maia-font-size-base; line-height: 24px; white-space: normal; text-align: left; }
-.delete-link { margin-left: 0; padding: 0; height: auto; font-size: $maia-font-size-base; line-height: 24px; }
+.delete-link { margin-left: 0; padding: 0; height: auto; font-size: $maia-font-size-base; line-height: 24px; color: $maia-color-danger; }
+.delete-link:hover, .delete-link:focus { color: $maia-color-danger; opacity: 0.8; }
 
 /* 历史相册弹窗：按日分组的已发布内容网格 */
 .published-day + .published-day { margin-top: $maia-gap-md; }
