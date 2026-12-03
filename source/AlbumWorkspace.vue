@@ -97,7 +97,7 @@
             </div>
             <div class="toolbar-right">
               <el-button @click="openDirectUpload">上传照片/视频</el-button>
-              <el-button @click="publishedDialog=true">查看历史相册</el-button>
+              <el-button @click="publishedDialog=true">查看精选相册</el-button>
               <el-button type="primary" :disabled="!historySelection.length" @click="pushHistory">推送相册（{{ historySelection.length }}）</el-button>
             </div>
           </div>
@@ -153,7 +153,7 @@
     </el-select>
     <template #footer><el-button @click="associationDialog=false">取消</el-button><el-button type="primary" @click="saveAssociation">保存</el-button></template>
   </el-dialog>
-    <el-dialog v-model="publishedDialog" :title="'历史相册 · '+historyElder" width="760px" align-center append-to-body>
+    <el-dialog v-model="publishedDialog" :title="'精选相册 · '+historyElder" width="760px" align-center append-to-body>
       <div v-if="publishedAlbumList.length" class="published-list">
         <div v-for="g in publishedAlbumList" :key="g.day" class="published-day">
           <div class="published-day__head"><strong>{{ g.day }}</strong><span class="muted">发布于 {{ g.time }} · 共 {{ g.items.length }} 个（照片 {{ g.items.filter(x=>!isVideo(x)).length }} · 视频 {{ g.items.filter(x=>isVideo(x)).length }}）</span></div>
