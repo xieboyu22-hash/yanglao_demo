@@ -168,7 +168,7 @@
       <el-empty v-else description="暂无已发布的相册"/>
       <template #footer><el-button @click="publishedDialog=false">关闭</el-button></template>
     </el-dialog>
-    <el-dialog v-model="uploadDialog" title="上传照片/视频" width="480px" align-center append-to-body><el-select v-model="uploadActivity" placeholder="选择照片来源" style="width:100%"><el-option label="直接上传（无工单来源）" value="library"/><el-option v-for="a in activeActivities.filter(a=>a.dispatched)" :key="a.id" :value="a.id" :label="a.name"/></el-select><el-select v-if="uploadActivity==='library'" v-model="uploadElders" multiple filterable placeholder="关联长者（可稍后分拣）" style="width:100%;margin-top:12px"><el-option v-for="e in elders" :key="e.bedNo" :value="e.name" :label="e.name+'（'+e.bedNo+'）'"/></el-select><p class="muted">系统自动记录上传时间；选择活动时保留活动来源。支持照片和视频文件。</p><input type="file" accept="image/*,video/*" multiple @change="pickUpload"/><template #footer><el-button @click="uploadDialog=false">取消</el-button><el-button type="primary" :loading="uploading" @click="upload">上传</el-button></template></el-dialog>
+    <el-dialog v-model="uploadDialog" title="上传照片/视频" width="480px" align-center append-to-body><el-select v-model="uploadActivity" placeholder="选择照片来源" style="width:100%"><el-option label="直接上传（无工单来源）" value="library"/><el-option v-for="a in activeActivities.filter(a=>a.dispatched)" :key="a.id" :value="a.id" :label="a.name"/></el-select><el-select v-if="uploadActivity==='library'" v-model="uploadElders" multiple filterable collapse-tags collapse-tags-tooltip :max-collapse-tags="3" :suffix-icon="Search" placeholder="关联长者（可搜索、可全选）" style="width:100%;margin-top:12px" @change="handleUploadEldersChange"><el-option value="ALL" label="全选"/><el-option v-for="e in elders" :key="e.bedNo" :value="e.name" :label="e.name+'（'+e.bedNo+'）'"/></el-select><p class="muted">系统自动记录上传时间；选择活动时保留活动来源。支持照片和视频文件。</p><input type="file" accept="image/*,video/*" multiple @change="pickUpload"/><template #footer><el-button @click="uploadDialog=false">取消</el-button><el-button type="primary" :loading="uploading" @click="upload">上传</el-button></template></el-dialog>
   </template>
 </div>
 </template>
@@ -251,6 +251,13 @@ async function deletePhotos(keys: string[]) {
 function deleteSelected(){deletePhotos(selection.value)}
 function legacy(){const id=legacyActivities.value.some(a=>a.id===activityFilter.value)?activityFilter.value:'demo-running';router.push('/activities-original/'+id+'/photos')}
 const uploadElders=ref<string[]>([])
+/** 上传弹窗长者「全选」选项：未全选时点击 → 全选；已全选时点击 → 清空 */
+function handleUploadEldersChange(vals:string[]){
+  if(!vals.includes('ALL'))return
+  const all=elders.map(e=>e.name)
+  const rest=vals.filter(v=>v!=='ALL')
+  uploadElders.value=rest.length===all.length?[]:all
+}
 const uploadDialog=ref(false),uploadActivity=ref(''),uploadFiles=ref<File[]>([]),uploading=ref(false)
 function openUpload(){uploadActivity.value=activityFilter.value||'library';uploadElders.value=[];uploadFiles.value=[];uploadDialog.value=true}
 function openDirectUpload(){openUpload();uploadActivity.value='library';uploadElders.value=historyElder.value?[historyElder.value]:[]}
