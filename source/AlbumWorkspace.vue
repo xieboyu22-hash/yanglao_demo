@@ -8,7 +8,7 @@
     <!-- ==================== Tab1 照片管理 ==================== -->
     <PageCard v-if="tab==='photos'" scroll-mode="inner" :body-padding="false">
       <el-form label-width="80px"><el-row :gutter="24"><el-col :xs="24" :sm="12" :lg="8"><el-form-item label="上传时间"><el-date-picker v-model="range" type="daterange" start-placeholder="开始日期" end-placeholder="结束日期" value-format="YYYY-MM-DD"/></el-form-item></el-col><el-col :xs="24" :sm="12" :lg="8"><el-form-item label="归属状态"><el-select v-model="status" placeholder="请选择归属状态"><el-option label="全部" value="all"/><el-option label="待分拣" value="pending"/><el-option label="已分拣" value="confirmed"/></el-select></el-form-item></el-col><el-col :xs="24" :sm="12" :lg="8"><el-form-item label="类型"><el-select v-model="mediaType" placeholder="请选择类型"><el-option label="全部" value="all"/><el-option label="照片" value="photo"/><el-option label="视频" value="video"/></el-select></el-form-item></el-col></el-row></el-form>
-      <div class="toolbar"><div><strong>全部照片（{{ filtered.length }}）</strong><span class="muted"> 活动照片自动汇集，无需重复同步</span></div><div><el-button @click="legacy">旧版原型参考</el-button><el-button @click="openUpload">上传照片/视频</el-button></div></div>
+      <div class="toolbar"><div><strong>全部照片（{{ filtered.length }}）</strong><span class="muted"> 活动照片自动汇集，无需重复同步</span></div><div><el-button @click="legacy">旧版原型参考</el-button><el-button type="primary" @click="openUpload">上传照片/视频</el-button></div></div>
       <div class="source-row">
         <span class="source-label">来源</span>
         <div class="kind-cards">
@@ -98,7 +98,7 @@
               <el-button @click="historySearch='';historyStatus='all'">重置</el-button>
             </div>
             <div class="toolbar-right">
-              <el-button @click="openDirectUpload">上传照片/视频</el-button>
+              <el-button type="primary" @click="openDirectUpload">上传照片/视频</el-button>
               <el-button type="primary" :disabled="!historySelection.length" @click="pushHistory">推送相册（{{ historySelection.length }}）</el-button>
             </div>
           </div>
