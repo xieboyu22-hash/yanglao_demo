@@ -7,8 +7,22 @@
 
     <!-- ==================== Tab1 照片管理 ==================== -->
     <PageCard v-if="tab==='photos'" scroll-mode="inner" :body-padding="false">
-      <el-form label-width="80px"><el-row :gutter="24"><el-col :xs="24" :sm="12" :lg="8"><el-form-item label="上传时间"><el-date-picker v-model="range" type="daterange" start-placeholder="开始日期" end-placeholder="结束日期" value-format="YYYY-MM-DD"/></el-form-item></el-col><el-col :xs="24" :sm="12" :lg="8"><el-form-item label="归属状态"><el-select v-model="status" placeholder="请选择归属状态"><el-option label="全部" value="all"/><el-option label="待分拣" value="pending"/><el-option label="已分拣" value="confirmed"/></el-select></el-form-item></el-col><el-col :xs="24" :sm="12" :lg="8"><el-form-item label="类型"><el-select v-model="mediaType" placeholder="请选择类型"><el-option label="全部" value="all"/><el-option label="照片" value="photo"/><el-option label="视频" value="video"/></el-select></el-form-item></el-col><el-col :xs="24" :sm="24" :lg="12"><el-form-item label="来源"><div class="kind-cards"><button class="kind-card" :class="{ on: photoKinds.includes('care') }" @click="toggleKind('care')">照护工单</button><button class="kind-card" :class="{ on: photoKinds.includes('activity') }" @click="toggleKind('activity')">活动工单</button><button class="kind-card" :class="{ on: photoKinds.includes('upload') }" @click="toggleKind('upload')">自主上传</button></div></el-form-item></el-col><el-col v-if="photoKinds.includes('activity')" :xs="24" :sm="24" :lg="12"><el-form-item label="来源活动"><el-checkbox-group v-model="activityKinds" class="kind-checkboxes activity-checks"><el-checkbox v-for="a in activeActivities" :key="a.id" :value="a.id">{{ a.name }}</el-checkbox></el-checkbox-group></el-form-item></el-col></el-row></el-form>
+      <el-form label-width="80px"><el-row :gutter="24"><el-col :xs="24" :sm="12" :lg="8"><el-form-item label="上传时间"><el-date-picker v-model="range" type="daterange" start-placeholder="开始日期" end-placeholder="结束日期" value-format="YYYY-MM-DD"/></el-form-item></el-col><el-col :xs="24" :sm="12" :lg="8"><el-form-item label="归属状态"><el-select v-model="status" placeholder="请选择归属状态"><el-option label="全部" value="all"/><el-option label="待分拣" value="pending"/><el-option label="已分拣" value="confirmed"/></el-select></el-form-item></el-col><el-col :xs="24" :sm="12" :lg="8"><el-form-item label="类型"><el-select v-model="mediaType" placeholder="请选择类型"><el-option label="全部" value="all"/><el-option label="照片" value="photo"/><el-option label="视频" value="video"/></el-select></el-form-item></el-col></el-row></el-form>
       <div class="toolbar"><div><strong>全部照片（{{ filtered.length }}）</strong><span class="muted"> 活动照片自动汇集，无需重复同步</span></div><div><el-button @click="legacy">旧版原型参考</el-button><el-button @click="runAI" :disabled="!unconfirmed.length">AI自动分拣</el-button><el-button type="primary" :disabled="!pageSuggestions.length" @click="confirmPage">确认本页识别结果（{{ pageSuggestions.length }}）</el-button><el-button @click="openUpload">上传照片/视频</el-button></div></div>
+      <div class="source-row">
+        <span class="source-label">来源</span>
+        <div class="kind-cards">
+          <button class="kind-card" :class="{ on: photoKinds.includes('care') }" @click="toggleKind('care')">照护工单</button>
+          <button class="kind-card" :class="{ on: photoKinds.includes('activity') }" @click="toggleKind('activity')">活动工单</button>
+          <button class="kind-card" :class="{ on: photoKinds.includes('upload') }" @click="toggleKind('upload')">自主上传</button>
+        </div>
+        <template v-if="photoKinds.includes('activity')">
+          <span class="source-label">来源活动</span>
+          <el-select v-model="activityKinds" multiple filterable collapse-tags collapse-tags-tooltip :suffix-icon="Search" placeholder="请选择来源活动" style="width: 280px">
+            <el-option v-for="a in activeActivities" :key="a.id" :value="a.id" :label="a.name"/>
+          </el-select>
+        </template>
+      </div>
       <div class="summary">浏览照片，仅更正错误归属；AI建议需确认后才能供长者相册选用。未识别照片保留在照片库。</div>
       <div v-if="selection.length" class="batch"><span>已选 {{ selection.length }} 张</span><el-button @click="openAssociation(selection)">批量关联长者</el-button><el-button @click="deleteSelected">批量删除</el-button><el-button link @click="selection=[]">取消选择</el-button></div>
       <el-empty v-if="!filtered.length" description="暂无照片"/>
@@ -583,6 +597,9 @@ function exportHistory(name:string){
 .toolbar > div { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .toolbar strong { color: $maia-color-text-primary; }
 .summary { margin: 0 16px 16px; padding: 12px 16px; background: $maia-color-bg-gray; border-radius: $maia-radius-base; font-size: $maia-font-size-xs; color: $maia-color-text-dark; }
+/* 来源筛选行：位于「全部照片」下方 */
+.source-row { display: flex; align-items: center; gap: $maia-gap-md; margin: 0 16px 16px; flex-wrap: wrap; }
+.source-label { flex-shrink: 0; width: 70px; text-align: right; font-size: $maia-font-size-base; color: $maia-color-text-dark; }
 .photo-grid .body .elder-line .el-button { white-space: normal; height: auto; text-align: left; line-height: 20px; }
 .el-pagination { margin: 16px; justify-content: flex-end; display: flex; }
 .el-select, .el-date-editor { width: 100%; }
