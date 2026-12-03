@@ -62,7 +62,6 @@
                 >
                   <span class="bed-chip">{{ e.bedNo }}</span>
                   <span class="elder-name">{{ e.name }}</span>
-                  <span class="album-count">{{ historyRows(e.name).length }}</span>
                 </div>
               </div>
             </div>
@@ -99,7 +98,6 @@
             </div>
             <div class="toolbar-right">
               <el-button @click="openDirectUpload">上传照片/视频</el-button>
-              <el-button @click="exportHistory(historyElder)">导出相册</el-button>
               <el-button type="primary" :disabled="!historySelection.length" @click="pushHistory">推送相册（{{ historySelection.length }}）</el-button>
             </div>
           </div>
@@ -458,7 +456,6 @@ function exportHistory(name:string){
       }
 
       .elder-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .album-count { flex-shrink: 0; font-size: $maia-font-size-xs; color: $maia-color-text-label; font-variant-numeric: tabular-nums; }
     }
   }
 }
