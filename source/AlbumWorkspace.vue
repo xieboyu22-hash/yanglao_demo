@@ -97,6 +97,7 @@
             </div>
             <div class="toolbar-right">
               <el-button type="primary" @click="openDirectUpload">上传照片/视频</el-button>
+              <el-button @click="publishedDialog=true">查看历史相册</el-button>
               <el-button type="primary" :disabled="!historySelection.length" @click="pushHistory">推送相册（{{ historySelection.length }}）</el-button>
             </div>
           </div>
@@ -152,6 +153,21 @@
     </el-select>
     <template #footer><el-button @click="associationDialog=false">取消</el-button><el-button type="primary" @click="saveAssociation">保存</el-button></template>
   </el-dialog>
+    <el-dialog v-model="publishedDialog" :title="'历史相册 · '+historyElder" width="760px" align-center append-to-body>
+      <div v-if="publishedAlbumList.length" class="published-list">
+        <div v-for="g in publishedAlbumList" :key="g.day" class="published-day">
+          <div class="published-day__head"><strong>{{ g.day }}</strong><span class="muted">发布于 {{ g.time }} · 共 {{ g.items.length }} 个（照片 {{ g.items.filter(x=>!isVideo(x)).length }} · 视频 {{ g.items.filter(x=>isVideo(x)).length }}）</span></div>
+          <div class="published-grid">
+            <div v-for="p in g.items" :key="p.key" class="published-thumb">
+              <el-image :src="p.src" fit="cover" :preview-src-list="g.items.map(x=>x.src)" :initial-index="g.items.indexOf(p)"/>
+              <span v-if="isVideo(p)" class="video-corner" title="视频"><i class="play-triangle"/></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <el-empty v-else description="暂无已发布的相册"/>
+      <template #footer><el-button @click="publishedDialog=false">关闭</el-button></template>
+    </el-dialog>
     <el-dialog v-model="uploadDialog" title="上传照片/视频" width="480px" align-center append-to-body><el-select v-model="uploadActivity" placeholder="选择照片来源" style="width:100%"><el-option label="直接上传（无工单来源）" value="library"/><el-option v-for="a in activeActivities.filter(a=>a.dispatched)" :key="a.id" :value="a.id" :label="a.name"/></el-select><el-select v-if="uploadActivity==='library'" v-model="uploadElders" multiple filterable placeholder="关联长者（可稍后分拣）" style="width:100%;margin-top:12px"><el-option v-for="e in elders" :key="e.bedNo" :value="e.name" :label="e.name+'（'+e.bedNo+'）'"/></el-select><p class="muted">系统自动记录上传时间；选择活动时保留活动来源。支持照片和视频文件。</p><input type="file" accept="image/*,video/*" multiple @change="pickUpload"/><template #footer><el-button @click="uploadDialog=false">取消</el-button><el-button type="primary" :loading="uploading" @click="upload">上传</el-button></template></el-dialog>
   </template>
 </div>
@@ -300,6 +316,18 @@ const historyPageGroups=computed(()=>{const m=new Map<string,any[]>();for(const 
 function toggleHistorySelect(key:string){historySelection.value=historySelection.value.includes(key)?historySelection.value.filter(x=>x!==key):[...historySelection.value,key]}
 const selectedKinds=computed(()=>{const rows=allPhotos.value.filter(p=>historySelection.value.includes(p.key));return{photo:rows.filter(p=>!isVideo(p)).length,video:rows.filter(p=>isVideo(p)).length}})
 function albumKeyFor(name:string){return name+':'+new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'})}
+/** 历史相册弹窗：该长者的每日已发布相册，按日期倒序 */
+const publishedDialog=ref(false)
+const publishedAlbumList=computed(()=>{
+  const rows:{day:string;time:string;items:any[]}[]=[]
+  for(const [key,a] of Object.entries(albums.value)){
+    if(!key.startsWith(historyElder.value+':'))continue
+    const day=key.slice(historyElder.value.length+1)
+    const items=allPhotos.value.filter(p=>a.ids.includes(p.key))
+    if(items.length)rows.push({day,time:a.time,items})
+  }
+  return rows.sort((x,y)=>y.day.localeCompare(x.day))
+})
 /** 推送：勾选的历史全部内容并入当日已发布相册（二次确认） */
 async function pushHistory(){
   const keys=[...historySelection.value]
@@ -584,6 +612,13 @@ function exportHistory(name:string){
 .elder-line .elder-label { flex-shrink: 0; color: $maia-color-text-dark; font-size: $maia-font-size-base; }
 .elder-line .el-button { margin-left: 0; padding: 0; height: auto; font-size: $maia-font-size-base; line-height: 24px; white-space: normal; text-align: left; }
 .delete-link { margin-left: 0; padding: 0; height: auto; font-size: $maia-font-size-base; line-height: 24px; }
+
+/* 历史相册弹窗：按日分组的已发布内容网格 */
+.published-day + .published-day { margin-top: $maia-gap-md; }
+.published-day__head { display: flex; align-items: center; gap: $maia-gap-sm; margin-bottom: $maia-gap-sm; }
+.published-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: $maia-gap-sm; }
+.published-thumb { position: relative; aspect-ratio: 1; border-radius: $maia-radius-sm; overflow: hidden; }
+.published-thumb .el-image { width: 100%; height: 100%; display: block; }
 
 /* 关联长者弹窗：照片大图 + 搜索复选框列表 */
 .assoc-photo { display: flex; flex-direction: column; align-items: center; gap: $maia-gap-sm; margin-bottom: $maia-gap-md; }
