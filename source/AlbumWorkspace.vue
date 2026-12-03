@@ -692,6 +692,7 @@ function exportHistory(name:string){
 .photo-grid article { border: 1px solid $maia-color-border; border-radius: $maia-radius-lg; overflow: hidden; background: $maia-color-bg-card; }
 .image { height: 150px; position: relative; }
 .image .el-image { width: 100%; height: 100%; }
+.status { position: absolute; top: $maia-gap-sm; left: $maia-gap-sm; }
 .status-group { position: absolute; top: $maia-gap-sm; left: $maia-gap-sm; display: flex; gap: $maia-gap-xs; }
 .selection { position: absolute; right: $maia-gap-sm; top: $maia-gap-xs; background: $maia-color-bg-card; border-radius: $maia-radius-sm; padding: 0 4px; }
 .body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: $maia-gap-md; }
