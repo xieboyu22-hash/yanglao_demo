@@ -97,9 +97,10 @@
             </div>
             <div class="toolbar-right">
               <el-button @click="openDirectUpload">上传照片/视频</el-button>
-              <el-button @click="publishedDialog=true">查看精选相册</el-button>
-              <el-button type="primary" :disabled="!historySelection.length" @click="featureHistory">设为精选（{{ historySelection.length }}）</el-button>
-              <el-button type="primary" :disabled="!historySelection.length" @click="pushHistory">推送相册（{{ historySelection.length }}）</el-button>
+              <el-button @click="openAlbumDialog('pushed')">查看推送相册</el-button>
+              <el-button @click="openAlbumDialog('featured')">查看精选相册</el-button>
+              <el-button type="primary" @click="featureAll">一键精选</el-button>
+              <el-button type="primary" @click="pushAll">一键推送</el-button>
             </div>
           </div>
 
@@ -120,14 +121,21 @@
                       <el-tag v-if="isPushed(p)" type="success">已推送</el-tag>
                     </div>
                     <span v-if="isVideo(p)" class="video-corner" title="视频"><i class="play-triangle"/></span>
-                    <el-checkbox class="selection" :model-value="historySelection.includes(p.key)" :disabled="isPushed(p)" @change="toggleHistorySelect(p.key)" :aria-label="'选择 '+p.label"/>
+                    <el-checkbox class="selection" :model-value="historySelection.includes(p.key)" @change="toggleHistorySelect(p.key)" :aria-label="'选择 '+p.label"/>
                   </div>
                   <div class="body">
                     <span class="source">{{ sourceLabel(p.activityName) }}</span>
                     <span class="muted">{{ p.uploader }} · {{ p.time }}</span>
                     <div class="elder-line">
-                      <el-button v-if="isFeatured(p)" link type="warning" size="small" @click="removeFeatured(p)">取消精选</el-button>
-                      <el-button v-if="isPushed(p)" link type="danger" size="small" @click="removePushed(p)">撤回推送</el-button>
+                      <el-popover placement="top" :width="140" trigger="click">
+                        <template #reference><el-button link type="primary" size="small">设置标签</el-button></template>
+                        <div class="tag-editor">
+                          <el-checkbox :model-value="isFeatured(p)" @change="(v:any)=>toggleTag(p,'featured',!!v)">已精选</el-checkbox>
+                          <el-checkbox :model-value="isPushed(p)" @change="(v:any)=>toggleTag(p,'pushed',!!v)">已推送</el-checkbox>
+                        </div>
+                      </el-popover>
+                      <el-button v-if="isFeatured(p)" link type="warning" size="small" @click="removeFeatured(p)">从精选相册移除</el-button>
+                      <el-button v-if="isPushed(p)" link type="danger" size="small" @click="removePushed(p)">从推送相册移除</el-button>
                     </div>
                   </div>
                 </article>
@@ -158,7 +166,7 @@
     </el-select>
     <template #footer><el-button @click="associationDialog=false">取消</el-button><el-button type="primary" @click="saveAssociation">保存</el-button></template>
   </el-dialog>
-    <el-dialog v-model="publishedDialog" :title="'精选相册 · '+historyElder" width="760px" align-center append-to-body>
+    <el-dialog v-model="publishedDialog" :title="albumDialogTitle" width="760px" align-center append-to-body>
       <div v-if="publishedAlbumList.length" class="published-list">
         <div v-for="g in publishedAlbumList" :key="g.day" class="published-day">
           <div class="published-day__head"><strong>{{ g.day }}</strong><span class="muted">上传系统于 {{ g.time }} · 共 {{ g.items.length }} 个（照片 {{ g.items.filter(x=>!isVideo(x)).length }} · 视频 {{ g.items.filter(x=>isVideo(x)).length }}）</span></div>
@@ -170,7 +178,7 @@
           </div>
         </div>
       </div>
-      <el-empty v-else description="暂无精选内容，可勾选照片后点【设为精选】"/>
+      <el-empty v-else :description="albumDialogType==='featured'?'暂无精选内容，可勾选照片后点【一键精选】':'暂无推送内容，可勾选照片后点【一键推送】'"/>
       <template #footer><el-button @click="publishedDialog=false">关闭</el-button></template>
     </el-dialog>
     <el-dialog v-model="uploadDialog" title="上传照片/视频" width="480px" align-center append-to-body><el-select v-model="uploadActivity" placeholder="选择照片来源" style="width:100%"><el-option label="直接上传（无工单来源）" value="library"/><el-option v-for="a in activeActivities.filter(a=>a.dispatched)" :key="a.id" :value="a.id" :label="a.name"/></el-select><el-select v-if="uploadActivity==='library'" v-model="uploadElders" multiple filterable collapse-tags collapse-tags-tooltip :max-collapse-tags="3" :suffix-icon="Search" placeholder="关联长者（可搜索、可全选）" style="width:100%;margin-top:12px" @change="handleUploadEldersChange"><el-option value="ALL" label="全选"/><el-option v-for="e in elders" :key="e.bedNo" :value="e.name" :label="e.name+'（'+e.bedNo+'）'"/></el-select><p class="muted">系统自动记录上传时间；选择活动时保留活动来源。支持照片和视频文件。</p><input type="file" accept="image/*,video/*" multiple @change="pickUpload"/><template #footer><el-button @click="uploadDialog=false">取消</el-button><el-button type="primary" :loading="uploading" @click="upload">上传</el-button></template></el-dialog>
@@ -339,11 +347,15 @@ const historyPageGroups=computed(()=>{const m=new Map<string,any[]>();for(const 
 function toggleHistorySelect(key:string){if(pushedSetFor(historyElder.value).has(key))return;historySelection.value=historySelection.value.includes(key)?historySelection.value.filter(x=>x!==key):[...historySelection.value,key]}
 const selectedKinds=computed(()=>{const rows=allPhotos.value.filter(p=>historySelection.value.includes(p.key));return{photo:rows.filter(p=>!isVideo(p)).length,video:rows.filter(p=>isVideo(p)).length}})
 function albumKeyFor(name:string){return name+':'+new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'})}
-/** 精选相册弹窗：该长者的每日已精选内容（独立于推送），按日期倒序 */
+/** 相册弹窗：精选/推送两类，按日期倒序展示 */
 const publishedDialog=ref(false)
+const albumDialogType=ref<'featured'|'pushed'>('featured')
+function openAlbumDialog(t:'featured'|'pushed'){albumDialogType.value=t;publishedDialog.value=true}
+const albumDialogTitle=computed(()=>(albumDialogType.value==='featured'?'精选相册 · ':'推送相册 · ')+historyElder.value)
 const publishedAlbumList=computed(()=>{
+  const rec=albumDialogType.value==='featured'?featured.value:albums.value
   const rows:{day:string;time:string;items:any[]}[]=[]
-  for(const [key,a] of Object.entries(featured.value)){
+  for(const [key,a] of Object.entries(rec)){
     if(!key.startsWith(historyElder.value+':'))continue
     const day=key.slice(historyElder.value.length+1)
     const items=allPhotos.value.filter(p=>a.ids.includes(p.key))
@@ -351,38 +363,60 @@ const publishedAlbumList=computed(()=>{
   }
   return rows.sort((x,y)=>y.day.localeCompare(x.day))
 })
-/** 推送：勾选内容并入当日推送相册（二次确认）；已推送的自动跳过 */
-async function pushHistory(){
-  const pushedSet=pushedSetFor(historyElder.value)
-  const keys=historySelection.value.filter(k=>!pushedSet.has(k))
-  if(!keys.length)return ElMessage.warning('请先勾选要推送的照片/视频')
-  const rows=allPhotos.value.filter(p=>keys.includes(p.key))
-  try{
-    await confirm({title:'推送相册',message:`确认将所选 ${rows.length} 个内容（照片 ${selectedKinds.value.photo} · 视频 ${selectedKinds.value.video}）推送到家属端？推送后家属可在小椿 APP 查看。`,confirmText:'确认推送'})
-  }catch{return}
-  try{
-    const key=albumKeyFor(historyElder.value)
-    const merged=[...new Set([...(albums.value[key]?.ids||[]),...keys])]
-    await command({type:'publish',key,value:{ids:merged,time:formatTime(Date.now())}})
-    historySelection.value=[]
-    ElMessage.success('相册已推送')
-  }catch(error){ElMessage.error(error instanceof Error?error.message:'推送失败，请重试')}
-}
-/** 设为精选：勾选内容并入当日精选记录（与推送互相独立，二次确认）；已精选的自动跳过 */
-async function featureHistory(){
+/** 一键精选：有勾选只处理勾选中未精选的；无勾选则处理当前筛选下全部未精选内容 */
+async function featureAll(){
+  if(!historyElder.value)return
   const featuredSet=featuredSetFor(historyElder.value)
-  const keys=historySelection.value.filter(k=>!featuredSet.has(k))
-  if(!keys.length)return ElMessage.warning('请先勾选要设为精选的照片/视频')
-  const rows=allPhotos.value.filter(p=>keys.includes(p.key))
+  const pool=historyFiltered.value.filter(p=>!featuredSet.has(p.key)&&(!historySelection.value.length||historySelection.value.includes(p.key)))
+  if(!pool.length)return ElMessage.warning(historySelection.value.length?'勾选的内容均已精选':'没有可精选的内容')
+  const photo=pool.filter(p=>!isVideo(p)).length,video=pool.length-photo
   try{
-    await confirm({title:'设为精选',message:`确认将所选 ${rows.length} 个内容（照片 ${selectedKinds.value.photo} · 视频 ${selectedKinds.value.video}）加入精选相册？精选与推送互相独立，可单独撤回。`,confirmText:'确认精选'})
+    await confirm({title:'一键精选',message:`确认将 ${pool.length} 个内容（照片 ${photo} · 视频 ${video}）加入精选相册？精选与推送互相独立，可单独撤回。`,confirmText:'确认精选'})
   }catch{return}
   try{
     const key=albumKeyFor(historyElder.value)
-    const merged=[...new Set([...(featured.value[key]?.ids||[]),...keys])]
+    const merged=[...new Set([...(featured.value[key]?.ids||[]),...pool.map(p=>p.key)])]
     await command({type:'feature',key,value:{ids:merged,time:formatTime(Date.now())}})
     historySelection.value=[]
-    ElMessage.success('已加入精选相册')
+    ElMessage.success(`已精选 ${pool.length} 个内容`)
+  }catch(error){ElMessage.error(error instanceof Error?error.message:'操作失败，请重试')}
+}
+/** 一键推送：有勾选只处理勾选中未推送的；无勾选则处理当前筛选下全部未推送内容 */
+async function pushAll(){
+  if(!historyElder.value)return
+  const pushedSet=pushedSetFor(historyElder.value)
+  const pool=historyFiltered.value.filter(p=>!pushedSet.has(p.key)&&(!historySelection.value.length||historySelection.value.includes(p.key)))
+  if(!pool.length)return ElMessage.warning(historySelection.value.length?'勾选的内容均已推送':'没有可推送的内容')
+  const photo=pool.filter(p=>!isVideo(p)).length,video=pool.length-photo
+  try{
+    await confirm({title:'一键推送',message:`确认将 ${pool.length} 个内容（照片 ${photo} · 视频 ${video}）推送到家属端？推送后家属可在小椿 APP 查看。`,confirmText:'确认推送'})
+  }catch{return}
+  try{
+    const key=albumKeyFor(historyElder.value)
+    const merged=[...new Set([...(albums.value[key]?.ids||[]),...pool.map(p=>p.key)])]
+    await command({type:'publish',key,value:{ids:merged,time:formatTime(Date.now())}})
+    historySelection.value=[]
+    ElMessage.success(`已推送 ${pool.length} 个内容`)
+  }catch(error){ElMessage.error(error instanceof Error?error.message:'推送失败，请重试')}
+}
+/** 卡片上直接设置标签：精选/推送可同时勾选，互不影响 */
+async function toggleTag(p:{key:string},kind:'featured'|'pushed',on:boolean){
+  const store=kind==='featured'?featured.value:albums.value
+  const cmdType=kind==='featured'?'feature':'publish'
+  const label=kind==='featured'?'精选':'推送'
+  try{
+    if(on){
+      const key=albumKeyFor(historyElder.value)
+      const merged=[...new Set([...(store[key]?.ids||[]),p.key])]
+      await command({type:cmdType,key,value:{ids:merged,time:formatTime(Date.now())}})
+    }else{
+      const keys=Object.entries(store).filter(([k,a])=>k.startsWith(historyElder.value+':')&&a.ids.includes(p.key)).map(([k])=>k)
+      for(const key of keys){
+        const rest=(store[key]!.ids).filter(i=>i!==p.key)
+        await command({type:cmdType,key,value:{ids:rest,time:store[key]!.time}})
+      }
+    }
+    ElMessage.success(on?`已设为${label}`:`已取消${label}`)
   }catch(error){ElMessage.error(error instanceof Error?error.message:'操作失败，请重试')}
 }
 /** 撤回精选：仅从精选记录移除，不影响推送状态（二次确认） */
@@ -663,6 +697,8 @@ function exportHistory(name:string){
 .body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: $maia-gap-md; }
 .source { font-weight: $maia-font-weight-medium; color: $maia-color-text-primary; }
 .muted { font-size: $maia-font-size-xs; color: $maia-color-text-label; }
+/* 标签设置面板 */
+.tag-editor { display: flex; flex-direction: column; gap: $maia-gap-sm; }
 /* 分拣行：标签与选择按钮同字号、同行居中对齐 */
 .elder-line { display: flex; align-items: center; gap: $maia-gap-xs; min-height: 24px; font-size: $maia-font-size-base; line-height: 24px; }
 .elder-line .elder-label { flex-shrink: 0; color: $maia-color-text-dark; font-size: $maia-font-size-base; }
