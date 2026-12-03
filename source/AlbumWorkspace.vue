@@ -11,14 +11,14 @@
       <div class="toolbar"><div><strong>全部照片（{{ filtered.length }}）</strong><span class="muted"> 活动照片自动汇集，无需重复同步</span></div><div><el-button @click="legacy">旧版原型参考</el-button><el-button @click="openUpload">上传照片/视频</el-button></div></div>
       <div class="source-row">
         <span class="source-label">来源</span>
-        <div class="kind-cards">
-          <button class="kind-card" :class="{ on: photoKinds.includes('care') }" @click="toggleKind('care')">照护工单</button>
-          <button class="kind-card" :class="{ on: photoKinds.includes('activity') }" @click="toggleKind('activity')">活动工单</button>
-          <button class="kind-card" :class="{ on: photoKinds.includes('upload') }" @click="toggleKind('upload')">自主上传</button>
-        </div>
+        <el-select v-model="photoKinds" multiple filterable collapse-tags collapse-tags-tooltip :max-collapse-tags="3" :suffix-icon="Search" placeholder="请选择来源" style="width: 260px" @change="handleKindChange">
+          <el-option value="ALL" label="全选"/>
+          <el-option v-for="k in KIND_OPTIONS" :key="k.value" :value="k.value" :label="k.label"/>
+        </el-select>
         <template v-if="photoKinds.includes('activity')">
           <span class="source-label">来源活动</span>
-          <el-select v-model="activityKinds" multiple filterable collapse-tags collapse-tags-tooltip :suffix-icon="Search" placeholder="请选择来源活动" style="width: 280px">
+          <el-select v-model="activityKinds" multiple filterable collapse-tags collapse-tags-tooltip :max-collapse-tags="3" :suffix-icon="Search" placeholder="请选择来源活动" style="width: 280px" @change="handleActivityChange">
+            <el-option value="ALL" label="全选"/>
             <el-option v-for="a in activeActivities" :key="a.id" :value="a.id" :label="a.name"/>
           </el-select>
         </template>
@@ -180,6 +180,19 @@ const route=useRoute(),router=useRouter(),tab=ref(readTabQuery('tab',['photos','
 /** 兼容旧引用（上传默认来源 / 旧版跳转）：取第一个勾选的活动 */
 const activityFilter=computed(()=>activityKinds.value[0]||'')
 function toggleKind(kind:string){const s=new Set(photoKinds.value);s.has(kind)?s.delete(kind):s.add(kind);photoKinds.value=[...s];if(kind==='activity'&&!s.has('activity'))activityKinds.value=[]}
+const KIND_OPTIONS=[{value:'care',label:'照护工单'},{value:'activity',label:'活动工单'},{value:'upload',label:'自主上传'}] as const
+/** 「全选」选项：未全选时点击 → 全选；已全选时点击 → 清空 */
+function handleKindChange(vals:string[]){
+  if(!vals.includes('ALL'))return
+  const rest=vals.filter(v=>v!=='ALL')
+  photoKinds.value=rest.length===KIND_OPTIONS.length?[]:KIND_OPTIONS.map(k=>k.value)
+}
+function handleActivityChange(vals:string[]){
+  if(!vals.includes('ALL'))return
+  const all=activeActivities.value.map(a=>a.id)
+  const rest=vals.filter(v=>v!=='ALL')
+  activityKinds.value=rest.length===all.length?[]:all
+}
 const navTabs=[{name:'photos',label:'照片管理'},{name:'elders',label:'长者相册'}]
 watch(()=>route.query.activity,v=>{const id=typeof v==='string'?v:'';if(id){activityKinds.value=[id];if(!photoKinds.value.includes('activity'))photoKinds.value=[...photoKinds.value,'activity'];tab.value='photos'}},{immediate:true})
 const activeActivities=computed(()=>activities.value.filter(a=>!a.deleted))
@@ -605,26 +618,6 @@ function exportHistory(name:string){
 .kind-checkboxes { display: flex; align-items: center; gap: 16px; min-height: 32px; flex-wrap: wrap; }
 .kind-checkboxes .el-checkbox { margin-right: 0; }
 .activity-checks { max-height: 88px; overflow-y: auto; align-items: flex-start; padding-right: $maia-gap-sm; }
-/* 来源卡片式选择（参考健康管理工作台卡片页签） */
-.kind-cards { display: flex; align-items: center; gap: $maia-gap-sm; flex-wrap: wrap; min-height: 32px; }
-.kind-card {
-  padding: 8px $maia-gap-lg;
-  border: 1px solid transparent;
-  border-radius: $maia-radius-base;
-  background: $maia-color-bg-table-header;
-  font-size: $maia-font-size-base;
-  color: $maia-color-text-dark;
-  cursor: pointer;
-  transition: all 0.15s;
-
-  &:hover { color: $maia-color-danger; }
-
-  &.on {
-    background: $maia-color-bg-card;
-    color: $maia-color-danger;
-    font-weight: $maia-font-weight-medium;
-    border-color: rgba($maia-color-danger, 0.4);
-    box-shadow: $maia-shadow-sm;
-  }
-}
+/* 来源下拉（多选 + 搜索 + 全选） */
+.source-row .el-select { flex-shrink: 0; }
 </style>
