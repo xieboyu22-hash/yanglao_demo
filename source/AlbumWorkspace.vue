@@ -617,13 +617,13 @@ function exportHistory(name:string){
   cursor: pointer;
   transition: all 0.15s;
 
-  &:hover { color: $maia-color-brand; }
+  &:hover { color: $maia-color-danger; }
 
   &.on {
     background: $maia-color-bg-card;
-    color: $maia-color-brand;
+    color: $maia-color-danger;
     font-weight: $maia-font-weight-medium;
-    border-color: $maia-color-border;
+    border-color: rgba($maia-color-danger, 0.4);
     box-shadow: $maia-shadow-sm;
   }
 }
