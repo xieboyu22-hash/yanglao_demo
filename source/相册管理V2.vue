@@ -182,7 +182,7 @@
       <template #footer>
         <div class="pick-footer">
           <div class="pick-footer__btns"><el-button @click="featuredPickDialog=false">关闭</el-button><el-button type="primary" @click="openExportConfirm">导出照片</el-button></div>
-          <div class="pick-footer__note">用户手册：退住后，选择照片构成精选相册导出</div>
+          <div class="pick-footer__note">用户退住后，选择照片构成精选相册导出</div>
         </div>
       </template>
     </el-dialog>
