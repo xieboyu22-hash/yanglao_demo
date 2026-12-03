@@ -116,7 +116,7 @@
                     <el-image :src="p.src" fit="cover" :preview-src-list="[p.src]"/>
                     <el-tag v-if="isPublished(p)" class="status" type="success">已推送</el-tag>
                     <span v-if="isVideo(p)" class="video-corner" title="视频"><i class="play-triangle"/></span>
-                    <el-checkbox class="selection" :model-value="historySelection.includes(p.key)" @change="toggleHistorySelect(p.key)" :aria-label="'选择 '+p.label"/>
+                    <el-checkbox class="selection" :model-value="historySelection.includes(p.key)" :disabled="isPublished(p)" @change="toggleHistorySelect(p.key)" :aria-label="'选择 '+p.label"/>
                   </div>
                   <div class="body">
                     <span class="source">{{ sourceLabel(p.activityName) }}</span>
@@ -315,7 +315,7 @@ watch([historySearch,historyStatus,historySize],()=>{historyPageNo.value=1})
 watch(allPhotos,photos=>{historySelection.value=historySelection.value.filter(key=>photos.some(p=>p.key===key))})
 const historyPageList=computed(()=>historyFiltered.value.slice((historyPageNo.value-1)*historySize.value,historyPageNo.value*historySize.value))
 const historyPageGroups=computed(()=>{const m=new Map<string,any[]>();for(const p of historyPageList.value){const d=p.time.slice(0,10);m.set(d,[...(m.get(d)||[]),p])};return [...m.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([day,list])=>({day,list}))})
-function toggleHistorySelect(key:string){historySelection.value=historySelection.value.includes(key)?historySelection.value.filter(x=>x!==key):[...historySelection.value,key]}
+function toggleHistorySelect(key:string){if(publishedSetFor(historyElder.value).has(key))return;historySelection.value=historySelection.value.includes(key)?historySelection.value.filter(x=>x!==key):[...historySelection.value,key]}
 const selectedKinds=computed(()=>{const rows=allPhotos.value.filter(p=>historySelection.value.includes(p.key));return{photo:rows.filter(p=>!isVideo(p)).length,video:rows.filter(p=>isVideo(p)).length}})
 function albumKeyFor(name:string){return name+':'+new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'})}
 /** 历史相册弹窗：该长者的每日已发布相册，按日期倒序 */
@@ -332,7 +332,8 @@ const publishedAlbumList=computed(()=>{
 })
 /** 推送：勾选的历史全部内容并入当日已发布相册（二次确认） */
 async function pushHistory(){
-  const keys=[...historySelection.value]
+  const publishedSet=publishedSetFor(historyElder.value)
+  const keys=historySelection.value.filter(k=>!publishedSet.has(k))
   if(!keys.length)return ElMessage.warning('请先勾选要推送的照片/视频')
   const rows=allPhotos.value.filter(p=>keys.includes(p.key))
   try{
