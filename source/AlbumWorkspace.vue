@@ -604,36 +604,52 @@ function exportHistory(name:string){
 .toolbar > div { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .toolbar strong { color: $maia-color-text-primary; }
 .summary { margin: 0 16px 16px; padding: 12px 16px; background: $maia-color-bg-gray; border-radius: $maia-radius-base; font-size: $maia-font-size-xs; color: $maia-color-text-dark; }
-/* 来源筛选行：位于「全部照片」下方 */
-.source-row { display: flex; align-items: center; gap: $maia-gap-md; margin: 0 16px 16px; flex-wrap: wrap; }
-.source-label { flex-shrink: 0; width: 70px; text-align: right; font-size: $maia-font-size-base; color: $maia-color-text-dark; }
+/* 来源筛选行：位于「全部照片」下方，卡片样式对齐 PanelTabs type="card"（页面生成规范） */
+.source-row {
+  display: flex;
+  align-items: flex-end;
+  gap: $maia-gap-md;
+  margin: 0 16px $maia-gap-md;
+  flex-wrap: wrap;
+  border-bottom: 1px solid $maia-color-border;
+}
+.source-label { flex-shrink: 0; width: 70px; text-align: right; font-size: $maia-font-size-base; color: $maia-color-text-dark; padding-bottom: 10px; }
 .photo-grid .body .elder-line .el-button { white-space: normal; height: auto; text-align: left; line-height: 20px; }
 .el-pagination { margin: 16px; justify-content: flex-end; display: flex; }
 .el-select, .el-date-editor { width: 100%; }
-.kind-checkboxes { display: flex; align-items: center; gap: 16px; min-height: 32px; flex-wrap: wrap; }
-.kind-checkboxes .el-checkbox { margin-right: 0; }
-.activity-checks { max-height: 88px; overflow-y: auto; align-items: flex-start; padding-right: $maia-gap-sm; }
-/* 来源卡片式单选（选中态红色），选中活动工单时右侧同一行弹出来源活动多选下拉 */
-.source-row .el-select { flex-shrink: 0; }
-.kind-cards { display: flex; align-items: center; gap: $maia-gap-sm; flex-wrap: wrap; min-height: 32px; }
+.source-row .el-select { width: 280px; flex-shrink: 0; }
+/* 卡片页签：与 PanelTabs type="card" 同一口径（选中白底蓝字加粗，::after 白条压住行底分隔线） */
+.kind-cards { display: flex; gap: $maia-gap-md; }
 .kind-card {
-  padding: 8px $maia-gap-lg;
-  border: 1px solid transparent;
-  border-radius: $maia-radius-base;
-  background: $maia-color-bg-table-header;
+  position: relative;
+  height: 35px;
+  min-width: 78px;
+  padding: 0 16px;
+  border: 1px solid $maia-color-border;
+  border-bottom: none;
+  border-radius: $maia-radius-sm $maia-radius-sm 0 0;
+  background: $maia-color-bg-gray;
   font-size: $maia-font-size-base;
   color: $maia-color-text-dark;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: color 0.2s, background-color 0.2s, border-color 0.2s;
 
-  &:hover { color: $maia-color-danger; }
+  &:hover { color: $maia-color-brand; background: $maia-color-bg-card; }
 
   &.on {
+    color: $maia-color-brand;
+    font-weight: $maia-font-weight-bold;
     background: $maia-color-bg-card;
-    color: $maia-color-danger;
-    font-weight: $maia-font-weight-medium;
-    border-color: rgba($maia-color-danger, 0.4);
-    box-shadow: $maia-shadow-sm;
+
+    &::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: $maia-color-bg-card;
+    }
   }
 }
 </style>
