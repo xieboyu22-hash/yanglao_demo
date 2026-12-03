@@ -179,7 +179,7 @@
         </div>
       </div>
       <el-empty v-else :description="albumDialogType==='featured'?'暂无精选内容，可勾选照片后点【一键精选】':'暂无推送内容，可勾选照片后点【一键推送】'"/>
-      <template #footer><el-button @click="publishedDialog=false">关闭</el-button></template>
+      <template #footer><el-button @click="publishedDialog=false">关闭</el-button><el-button type="primary" @click="exportAlbumFromDialog">导出相册</el-button></template>
     </el-dialog>
     <el-dialog v-model="uploadDialog" title="上传照片/视频" width="480px" align-center append-to-body><el-select v-model="uploadActivity" placeholder="选择照片来源" style="width:100%"><el-option label="直接上传（无工单来源）" value="library"/><el-option v-for="a in activeActivities.filter(a=>a.dispatched)" :key="a.id" :value="a.id" :label="a.name"/></el-select><el-select v-if="uploadActivity==='library'" v-model="uploadElders" multiple filterable collapse-tags collapse-tags-tooltip :max-collapse-tags="3" :suffix-icon="Search" placeholder="关联长者（可搜索、可全选）" style="width:100%;margin-top:12px" @change="handleUploadEldersChange"><el-option value="ALL" label="全选"/><el-option v-for="e in elders" :key="e.bedNo" :value="e.name" :label="e.name+'（'+e.bedNo+'）'"/></el-select><p class="muted">系统自动记录上传时间；选择活动时保留活动来源。支持照片和视频文件。</p><input type="file" accept="image/*,video/*" multiple @change="pickUpload"/><template #footer><el-button @click="uploadDialog=false">取消</el-button><el-button type="primary" :loading="uploading" @click="upload">上传</el-button></template></el-dialog>
   </template>
@@ -352,6 +352,20 @@ const publishedDialog=ref(false)
 const albumDialogType=ref<'featured'|'pushed'>('featured')
 function openAlbumDialog(t:'featured'|'pushed'){albumDialogType.value=t;publishedDialog.value=true}
 const albumDialogTitle=computed(()=>(albumDialogType.value==='featured'?'精选相册 · ':'推送相册 · ')+historyElder.value)
+/** 导出相册：把弹窗内当前类型的全部内容逐张触发下载 */
+function exportAlbumFromDialog(){
+  const list=publishedAlbumList.value
+  if(!list.length)return ElMessage.warning('暂无可导出的内容')
+  const prefix=(albumDialogType.value==='featured'?'精选':'推送')+'-'+historyElder.value
+  let n=0
+  for(const g of list)for(const p of g.items){
+    const a=document.createElement('a')
+    a.href=p.src
+    a.download=`${prefix}-${g.day}-${String(++n).padStart(2,'0')}${isVideo(p)?'.mp4':'.jpg'}`
+    document.body.appendChild(a);a.click();a.remove()
+  }
+  ElMessage.success(`已触发下载 ${n} 个文件`)
+}
 const publishedAlbumList=computed(()=>{
   const rec=albumDialogType.value==='featured'?featured.value:albums.value
   const rows:{day:string;time:string;items:any[]}[]=[]
