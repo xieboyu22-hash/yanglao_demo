@@ -147,13 +147,10 @@
       <span class="muted">已选 {{ associationKeys.length }} 张照片</span>
     </div>
     <p>保存后即确认归属。{{ associationKeys.length>1?'所选长者追加到每张照片，保留已有关联。':'一张照片可分享给多位长者。' }}</p>
-    <el-input v-model="associationSearch" placeholder="搜索长者姓名 / 床位" clearable :prefix-icon="Search"/>
-    <div class="assoc-list">
-      <el-checkbox-group v-model="associationNames" class="assoc-list__grid">
-        <el-checkbox v-for="e in filteredAssociationElders" :key="e.bedNo" :value="e.name">{{ e.name }}（{{ e.bedNo }}）</el-checkbox>
-      </el-checkbox-group>
-      <el-empty v-if="!filteredAssociationElders.length" description="未找到符合条件的长者" :image-size="60"/>
-    </div>
+    <el-select v-model="associationNames" multiple filterable collapse-tags collapse-tags-tooltip :max-collapse-tags="3" :suffix-icon="Search" placeholder="请选择长者（可搜索、可全选）" style="width:100%" @change="handleAssociationChange">
+      <el-option value="ALL" label="全选"/>
+      <el-option v-for="e in elders" :key="e.bedNo" :value="e.name" :label="e.name+'（'+e.bedNo+'）'"/>
+    </el-select>
     <template #footer><el-button @click="associationDialog=false">取消</el-button><el-button type="primary" @click="saveAssociation">保存</el-button></template>
   </el-dialog>
     <el-dialog v-model="uploadDialog" title="上传照片/视频" width="480px" align-center append-to-body><el-select v-model="uploadActivity" placeholder="选择照片来源" style="width:100%"><el-option label="直接上传（无工单来源）" value="library"/><el-option v-for="a in activeActivities.filter(a=>a.dispatched)" :key="a.id" :value="a.id" :label="a.name"/></el-select><el-select v-if="uploadActivity==='library'" v-model="uploadElders" multiple filterable placeholder="关联长者（可稍后分拣）" style="width:100%;margin-top:12px"><el-option v-for="e in elders" :key="e.bedNo" :value="e.name" :label="e.name+'（'+e.bedNo+'）'"/></el-select><p class="muted">系统自动记录上传时间；选择活动时保留活动来源。支持照片和视频文件。</p><input type="file" accept="image/*,video/*" multiple @change="pickUpload"/><template #footer><el-button @click="uploadDialog=false">取消</el-button><el-button type="primary" :loading="uploading" @click="upload">上传</el-button></template></el-dialog>
@@ -212,11 +209,17 @@ async function confirmOne(p:typeof allPhotos.value[number]){
   await updatePhotos([{...p,elders:[...p.suggestions],suggestions:[]}])
   ElMessage.success('已确认 1 张照片归属')
 }
-const associationDialog=ref(false),associationKeys=ref<string[]>([]),associationNames=ref<string[]>([]),associationSearch=ref('')
-function openAssociation(keys:string[]){associationKeys.value=keys;associationSearch.value='';const p=allPhotos.value.find(p=>p.key===keys[0]);associationNames.value=keys.length===1?[...(p?.elders.length?p.elders:p?.suggestions||[])]:[];associationDialog.value=true}
+const associationDialog=ref(false),associationKeys=ref<string[]>([]),associationNames=ref<string[]>([])
+function openAssociation(keys:string[]){associationKeys.value=keys;const p=allPhotos.value.find(p=>p.key===keys[0]);associationNames.value=keys.length===1?[...(p?.elders.length?p.elders:p?.suggestions||[])]:[];associationDialog.value=true}
 const associationPhoto=computed(()=>associationKeys.value.length===1?allPhotos.value.find(p=>p.key===associationKeys.value[0])||null:null)
 const associationThumbs=computed(()=>allPhotos.value.filter(p=>associationKeys.value.includes(p.key)).slice(0,6))
-const filteredAssociationElders=computed(()=>{const kw=associationSearch.value.trim();return kw?elders.filter(e=>e.name.includes(kw)||e.bedNo.includes(kw)):elders})
+/** 「全选」选项：未全选时点击 → 全选；已全选时点击 → 清空 */
+function handleAssociationChange(vals:string[]){
+  if(!vals.includes('ALL'))return
+  const all=elders.map(e=>e.name)
+  const rest=vals.filter(v=>v!=='ALL')
+  associationNames.value=rest.length===all.length?[]:all
+}
 async function saveAssociation(){if(associationKeys.value.length>1&&!associationNames.value.length)return ElMessage.warning('请选择长者');const rows=allPhotos.value.filter(p=>associationKeys.value.includes(p.key)).map(p=>({...p,elders:associationKeys.value.length>1?[...new Set([...p.elders,...associationNames.value])]:[...associationNames.value],suggestions:[]}));await updatePhotos(rows);associationDialog.value=false;selection.value=[];ElMessage.success('长者归属已保存')}
 async function deletePhotos(keys: string[]) {
   const targets = allPhotos.value.filter(photo => keys.includes(photo.key))
@@ -595,9 +598,6 @@ function exportHistory(name:string){
 .assoc-photo__meta { font-size: $maia-font-size-xs; }
 .assoc-thumbs { display: flex; align-items: center; gap: $maia-gap-sm; flex-wrap: wrap; margin-bottom: $maia-gap-md; }
 .assoc-thumbs__img { width: 72px; height: 72px; border-radius: $maia-radius-base; }
-.assoc-list { margin-top: $maia-gap-sm; max-height: 200px; overflow-y: auto; border: 1px solid $maia-color-border; border-radius: $maia-radius-base; padding: $maia-gap-sm; }
-.assoc-list__grid { display: grid; grid-template-columns: 1fr 1fr; gap: $maia-gap-xs $maia-gap-md; }
-.assoc-list__grid .el-checkbox { margin-right: 0; }
 
 .video-corner { position: absolute; right: $maia-gap-sm; bottom: $maia-gap-sm; width: 28px; height: 28px; border-radius: 50%; background: var(--el-text-color-secondary); display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px var(--el-border-color); }
 .play-triangle { display: block; width: 0; height: 0; border-left: 9px solid var(--el-bg-color); border-top: 6px solid transparent; border-bottom: 6px solid transparent; margin-left: 2px; }
