@@ -27,7 +27,7 @@
       <div class="summary">浏览照片，仅更正错误归属；AI建议需确认后才能供长者相册选用。未识别照片保留在照片库。</div>
       <div v-if="selection.length" class="batch"><span>已选 {{ selection.length }} 张</span><el-button @click="openAssociation(selection)">批量关联长者</el-button><el-button @click="deleteSelected">批量删除</el-button><el-button link @click="selection=[]">取消选择</el-button></div>
       <el-empty v-if="!filtered.length" description="暂无照片"/>
-      <div class="photo-grid"><article v-for="p in currentPage" :key="p.key"><div class="image"><el-image :src="p.src" :preview-src-list="currentPage.map(x=>x.src)" :initial-index="currentPage.indexOf(p)" fit="cover"/><el-tag class="status" :type="p.elders.length?'success':'warning'">{{ p.elders.length?'已分拣':'待分拣' }}</el-tag><span v-if="isVideo(p)" class="video-corner" title="视频"><i class="play-triangle"/></span><el-checkbox class="selection" v-model="selection" :value="p.key" :aria-label="'选择照片 '+p.label"/></div><div class="body"><span class="source">{{ p.activityName }}</span><span class="muted">{{ p.uploader }} · {{ p.time }}</span><div class="elder-line"><span class="elder-label">长者：</span><el-button link type="primary" @click="openAssociation([p.key])">{{ (p.elders.length?p.elders:p.suggestions||[]).join('、')||'选择长者' }}</el-button><el-tag v-if="!p.elders.length&&p.suggestions?.length" size="small">AI识别</el-tag><el-button v-if="!p.elders.length&&p.suggestions?.length" link type="primary" size="small" @click="confirmOne(p)">确认</el-button></div><el-button class="delete-link" link type="danger" @click="deletePhotos([p.key])">删除照片</el-button></div></article></div>
+      <div class="photo-grid"><article v-for="p in currentPage" :key="p.key"><div class="image"><el-image :src="p.src" :preview-src-list="currentPage.map(x=>x.src)" :initial-index="currentPage.indexOf(p)" fit="cover"/><el-tag class="status" :type="p.elders.length?'success':'warning'">{{ p.elders.length?'已分拣':'待分拣' }}</el-tag><span v-if="isVideo(p)" class="video-corner" title="视频"><i class="play-triangle"/></span><el-checkbox class="selection" v-model="selection" :value="p.key" :aria-label="'选择照片 '+p.label"/></div><div class="body"><span class="source">{{ p.activityName }}</span><span class="muted">{{ p.uploader }} · {{ p.time }}</span><div class="elder-line"><span class="elder-label">长者：</span><el-button link type="primary" @click="openAssociation([p.key])">{{ (p.elders.length?p.elders:p.suggestions||[]).join('、')||'选择长者' }}</el-button><el-tag v-if="!p.elders.length&&p.suggestions?.length" size="small">AI识别</el-tag><el-button v-if="!p.elders.length&&p.suggestions?.length" link type="primary" @click="confirmOne(p)">确认</el-button></div><el-button class="delete-link" link type="danger" @click="deletePhotos([p.key])">删除照片</el-button></div></article></div>
       <el-pagination v-model:current-page="page" v-model:page-size="size" :total="filtered.length" :page-sizes="[10,20,50,100]" layout="total, sizes, prev, pager, next, jumper"/>
     </PageCard>
 
@@ -581,11 +581,11 @@ function exportHistory(name:string){
 .body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: $maia-gap-md; }
 .source { font-weight: $maia-font-weight-medium; color: $maia-color-text-primary; }
 .muted { font-size: $maia-font-size-xs; color: $maia-color-text-label; }
-/* 分拣行：标签固定宽，选择按钮与标签同行居中对齐 */
-.elder-line { display: flex; align-items: center; gap: $maia-gap-xs; min-height: 24px; }
-.elder-line .elder-label { flex-shrink: 0; color: $maia-color-text-dark; }
-.elder-line .el-button { margin-left: 0; padding: 0; height: auto; line-height: 22px; white-space: normal; text-align: left; }
-.delete-link { margin-left: 0; padding: 0; height: auto; }
+/* 分拣行：标签与选择按钮同字号、同行居中对齐 */
+.elder-line { display: flex; align-items: center; gap: $maia-gap-xs; min-height: 24px; font-size: $maia-font-size-base; line-height: 24px; }
+.elder-line .elder-label { flex-shrink: 0; color: $maia-color-text-dark; font-size: $maia-font-size-base; }
+.elder-line .el-button { margin-left: 0; padding: 0; height: auto; font-size: $maia-font-size-base; line-height: 24px; white-space: normal; text-align: left; }
+.delete-link { margin-left: 0; padding: 0; height: auto; font-size: $maia-font-size-base; line-height: 24px; }
 
 /* 关联长者弹窗：照片大图 + 搜索复选框列表 */
 .assoc-photo { display: flex; flex-direction: column; align-items: center; gap: $maia-gap-sm; margin-bottom: $maia-gap-md; }
