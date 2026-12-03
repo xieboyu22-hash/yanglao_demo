@@ -156,7 +156,7 @@
     <el-dialog v-model="publishedDialog" :title="'精选相册 · '+historyElder" width="760px" align-center append-to-body>
       <div v-if="publishedAlbumList.length" class="published-list">
         <div v-for="g in publishedAlbumList" :key="g.day" class="published-day">
-          <div class="published-day__head"><strong>{{ g.day }}</strong><span class="muted">发布于 {{ g.time }} · 共 {{ g.items.length }} 个（照片 {{ g.items.filter(x=>!isVideo(x)).length }} · 视频 {{ g.items.filter(x=>isVideo(x)).length }}）</span></div>
+          <div class="published-day__head"><strong>{{ g.day }}</strong><span class="muted">上传系统于 {{ g.time }} · 共 {{ g.items.length }} 个（照片 {{ g.items.filter(x=>!isVideo(x)).length }} · 视频 {{ g.items.filter(x=>isVideo(x)).length }}）</span></div>
           <div class="published-grid">
             <div v-for="p in g.items" :key="p.key" class="published-thumb">
               <el-image :src="p.src" fit="cover" :preview-src-list="g.items.map(x=>x.src)" :initial-index="g.items.indexOf(p)"/>
