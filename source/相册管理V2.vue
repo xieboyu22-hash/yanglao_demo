@@ -181,7 +181,13 @@
       <el-empty v-else description="暂无历史照片"/>
       <template #footer>
         <div class="pick-footer">
-          <div class="pick-footer__btns"><el-button @click="featuredPickDialog=false">关闭</el-button><el-button type="primary" @click="openExportConfirm">导出照片</el-button></div>
+          <div class="pick-footer__btns">
+            <div class="pick-footer__left">
+              <el-checkbox class="pick-all" :model-value="allPicked" :indeterminate="somePicked" @change="(v:any)=>toggleAll(!!v)">全选</el-checkbox>
+              <span class="pick-count">已选 {{ featuredPickSelection.length }}/{{ allPickKeys.length }}</span>
+            </div>
+            <div class="pick-footer__right"><el-button @click="featuredPickDialog=false">关闭</el-button><el-button type="primary" @click="openExportConfirm">导出照片</el-button></div>
+          </div>
           <div class="pick-footer__note">用户退住后，选择照片构成精选相册导出</div>
         </div>
       </template>
@@ -366,6 +372,11 @@ const featuredPickGroups=computed(()=>{const m=new Map<string,any[]>();for(const
 const photoByKey=(key:string)=>allPhotos.value.find(p=>p.key===key)
 const exportConfirmList=computed(()=>featuredPickSelection.value.filter(k=>photoByKey(k)))
 function togglePick(key:string){featuredPickSelection.value=featuredPickSelection.value.includes(key)?featuredPickSelection.value.filter(x=>x!==key):[...featuredPickSelection.value,key]}
+/** 全选/清空：作用于当前全部历史照片 */
+const allPickKeys=computed(()=>historyFiltered.value.map(p=>p.key))
+const allPicked=computed(()=>allPickKeys.value.length>0&&allPickKeys.value.every(k=>featuredPickSelection.value.includes(k)))
+const somePicked=computed(()=>!allPicked.value&&featuredPickSelection.value.some(k=>allPickKeys.value.includes(k)))
+function toggleAll(v:boolean){featuredPickSelection.value=v?[...allPickKeys.value]:[]}
 function removePick(key:string){featuredPickSelection.value=featuredPickSelection.value.filter(x=>x!==key)}
 function openExportConfirm(){if(!featuredPickSelection.value.length)return ElMessage.warning('请先勾选要导出的照片');exportConfirmDialog.value=true}
 /** 确认导出：逐张触发下载 */
@@ -669,8 +680,11 @@ function exportHistory(name:string){
 .export-footer { display: flex; width: 100%; }
 .export-footer .el-button:first-child { margin-right: auto; }
 .pick-footer { width: 100%; }
-.pick-footer__btns { display: flex; justify-content: flex-end; gap: $maia-gap-sm; }
-.pick-footer__btns .el-button + .el-button { margin-left: 0; }
+.pick-footer__btns { display: flex; justify-content: space-between; align-items: center; gap: $maia-gap-sm; }
+.pick-footer__left { display: flex; align-items: center; gap: $maia-gap-sm; }
+.pick-footer__right { display: flex; gap: $maia-gap-sm; }
+.pick-footer__right .el-button + .el-button { margin-left: 0; }
+.pick-count { font-size: $maia-font-size-xs; color: $maia-color-text-label; }
 .pick-footer__note { margin-top: $maia-gap-sm; text-align: right; font-size: $maia-font-size-xs; color: $maia-color-text-label; }
 /* 分拣行：标签与选择按钮同字号、同行居中对齐 */
 .elder-line { display: flex; align-items: center; gap: $maia-gap-xs; min-height: 24px; font-size: $maia-font-size-base; line-height: 24px; }
